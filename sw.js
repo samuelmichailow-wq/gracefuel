@@ -1,5 +1,6 @@
 
-const cache = 'gracefuel-v3';
+
+const cache = 'gracefuel-v4';
 
 const files = [
   './',
@@ -10,6 +11,8 @@ const files = [
   './dashboard.js',
   './bible.js',
   './bible-de.json',
+  './bible-en.json',
+  './bible-ru.json',
   './config.js',
   './manifest.json',
   './icon.png',
@@ -28,23 +31,58 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys.filter(k =>
-          k.startsWith('gracefuel-') && k !== cache
-        ).map(k => caches.delete(k))
+        keys
+          .filter(key =>
+            key.startsWith('gracefuel-') &&
+            key !== cache
+          )
+          .map(key => caches.delete(key))
       ))
       .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', event => {
-  if (
-    event.request.method !== 'GET' ||
-    new URL(event.request.url).origin !== self.location.origin
-  ) return;
+  const request = event.request;
+
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+
+  if (url.origin !== self.location.origin) return;
+
+  if (!url.pathname.startsWith(
+    new URL(self.registration.scope).pathname
+  )) return;
 
   event.respondWith(
-    fetch(event.request, {cache: 'no-cache'})
-      .catch(() => caches.match(event.request))
+    fetch(request,{cache:'no-cache'})
+      .then(response => {
+        if (response.ok) {
+          const copy = response.clone();
+
+          event.waitUntil(
+            caches.open(cache)
+              .then(c => c.put(request,copy))
+          );
+        }
+
+        return response;
+      })
+      .catch(async () => {
+        const saved = await caches.match(request);
+
+        if (saved) return saved;
+
+        if (request.mode === 'navigate') {
+          const home = await caches.match('./index.html');
+
+          if (home) return home;
+        }
+
+        return new Response('Offline',{
+          status:503
+        });
+      })
   );
 });
-
