@@ -167,3 +167,9 @@ document.addEventListener('click', e => {
 });
 
 render();
+
+import {
+  connectBibleAccount,
+  closeBibleOverlays,
+  importPreviousBibleData
+} from './bible.js';
