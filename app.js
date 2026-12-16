@@ -296,3 +296,133 @@ render = function () {
 };
 
 render();
+import { checkAdmin } from './admin.js';
+
+// GraceFuel Version 45 - Administrator access
+
+const adminLabels = {
+  de: ['Administration', 'Administratorbereich', 'Zugriff wird geprüft…', 'Kein Zugriff', 'Zurück', 'Andachtsverwaltung folgt.'],
+  en: ['Administration', 'Admin panel', 'Checking access…', 'Access denied', 'Back', 'Devotional management coming soon.'],
+  ru: ['Администрирование', 'Панель администратора', 'Проверка доступа…', 'Нет доступа', 'Назад', 'Управление размышлениями.'],
+  es: ['Administración', 'Panel de administración', 'Verificando acceso…', 'Acceso denegado', 'Volver', 'Gestión de devocionales.'],
+  fr: ['Administration', 'Espace administrateur', 'Vérification…', 'Accès refusé', 'Retour', 'Gestion des méditations.'],
+  pt: ['Administração', 'Painel administrativo', 'Verificando acesso…', 'Acesso negado', 'Voltar', 'Gestão de devocionais.']
+};
+
+let adminOpen = false;
+let adminGeneration = -1;
+let adminRenderSession = 0;
+
+const renderBeforeAdmin = render;
+
+render = function () {
+  const session = ++adminRenderSession;
+
+  renderBeforeAdmin();
+
+  if (
+    page !== 7 ||
+    !ownerReady() ||
+    adminGeneration !== authGeneration
+  ) {
+    adminOpen = false;
+  }
+
+  if (page !== 7 || !ownerReady()) {
+    return;
+  }
+
+  const view = document.getElementById('view');
+  const uid = user.uid;
+  const generation = authGeneration;
+
+  const l =
+    adminLabels[state.lang] ||
+    adminLabels.de;
+
+  const valid = () =>
+    session === adminRenderSession &&
+    generation === authGeneration &&
+    ownerReady() &&
+    user.uid === uid &&
+    page === 7 &&
+    view.isConnected;
+
+  if (adminOpen) {
+    view.textContent = l[2];
+  }
+
+  checkAdmin({
+    user,
+    db: api.db,
+    doc: api.doc,
+    getDocFromServer: api.getDocFromServer
+  }).then(allowed => {
+    if (!valid()) return;
+
+    if (!allowed) {
+      if (adminOpen) {
+        adminOpen = false;
+        render();
+        msg(l[3]);
+      }
+      return;
+    }
+
+    if (adminOpen) {
+      view.replaceChildren();
+
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.textContent = '← ' + l[4];
+
+      back.onclick = () => {
+        adminOpen = false;
+        render();
+      };
+
+      const title = document.createElement('h2');
+      title.textContent = l[1];
+
+      const card = document.createElement('div');
+      card.className = 'faith-card';
+
+      const badge = document.createElement('h3');
+      badge.textContent = '✓ Administrator';
+      badge.style.color = '#c9a76a';
+
+      const info = document.createElement('p');
+      info.textContent = l[5];
+
+      card.append(badge, info);
+      view.append(back, title, card);
+
+      return;
+    }
+
+    const menu = view.querySelector('.profile-menu');
+
+    if (!menu) return;
+
+    const button = document.createElement('button');
+
+    button.type = 'button';
+    button.id = 'openAdmin';
+    button.textContent = '⚙ ' + l[0];
+    button.style.color = '#c9a76a';
+    button.style.border = '1px solid #c9a76a';
+
+    button.onclick = () => {
+      if (!valid()) return;
+
+      adminGeneration = authGeneration;
+      adminOpen = true;
+      render();
+    };
+
+    menu.append(button);
+  });
+};
+
+render();
+
