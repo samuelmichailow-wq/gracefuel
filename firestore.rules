@@ -1,2 +1,53 @@
+
 rules_version = '2';
-service cloud.firestore { match /databases/{database}/documents { match /users/{uid} { allow read, write: if request.auth != null && request.auth.uid == uid && request.auth.token.email_verified == true; } } }
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true;
+    }
+
+    match /users/{uid} {
+
+      allow read, write: if isOwner(uid);
+
+      match /prayers/{prayerId} {
+
+        allow read, delete: if isOwner(uid);
+
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasAll([
+            'id',
+            'title',
+            'note',
+            'answered',
+            'date'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'id',
+            'title',
+            'note',
+            'answered',
+            'date',
+            'answeredAt'
+          ])
+          && request.resource.data.id == prayerId
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 150
+          && request.resource.data.note is string
+          && request.resource.data.note.size() <= 10000
+          && request.resource.data.answered is bool
+          && request.resource.data.date is string
+          && (
+            !('answeredAt' in request.resource.data)
+            || request.resource.data.answeredAt == null
+            || request.resource.data.answeredAt is string
+          );
+      }
+    }
+  }
+}
