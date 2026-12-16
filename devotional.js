@@ -1,6 +1,8 @@
 
+
 import {
-  getApprovedDevotionals
+  loadApprovedDevotionals,
+  loadPublishedDevotional
 } from './devotional-content.js';
 
 const categories = [
@@ -26,10 +28,17 @@ const labels = {
     'Zurück',
     'Andachten suchen …',
     'Alle Autoren',
-    'Noch keine freigegebenen Andachten',
-    'Originalquelle',
+    'Keine passenden Andachten',
+    'Quelle öffnen',
     'Autor',
-    'Alle Themen'
+    'Alle Themen',
+    'Andachten werden geladen …',
+    'Andachten konnten nicht geladen werden.',
+    'Aktualisieren',
+    'Andacht lesen',
+    'Übersetzer',
+    'Lizenz',
+    'Andacht nicht mehr verfügbar.'
   ],
   en: [
     'Devotional Library',
@@ -38,10 +47,17 @@ const labels = {
     'Back',
     'Search devotionals …',
     'All authors',
-    'No approved devotionals yet',
-    'Original source',
+    'No matching devotionals',
+    'Open source',
     'Author',
-    'All topics'
+    'All topics',
+    'Loading devotionals …',
+    'Unable to load devotionals.',
+    'Refresh',
+    'Read devotional',
+    'Translator',
+    'License',
+    'Devotional no longer available.'
   ],
   ru: [
     'Духовные размышления',
@@ -50,10 +66,17 @@ const labels = {
     'Назад',
     'Поиск …',
     'Все авторы',
-    'Нет утверждённых текстов',
-    'Первоисточник',
+    'Нет подходящих текстов',
+    'Открыть источник',
     'Автор',
-    'Все темы'
+    'Все темы',
+    'Загрузка …',
+    'Не удалось загрузить тексты.',
+    'Обновить',
+    'Читать',
+    'Переводчик',
+    'Лицензия',
+    'Текст больше недоступен.'
   ],
   es: [
     'Biblioteca devocional',
@@ -62,10 +85,17 @@ const labels = {
     'Volver',
     'Buscar …',
     'Todos los autores',
-    'Sin devocionales aprobados',
-    'Fuente original',
+    'Sin resultados',
+    'Abrir fuente',
     'Autor',
-    'Todos los temas'
+    'Todos los temas',
+    'Cargando …',
+    'No se pudieron cargar los textos.',
+    'Actualizar',
+    'Leer devocional',
+    'Traductor',
+    'Licencia',
+    'Devocional no disponible.'
   ],
   fr: [
     'Bibliothèque de méditations',
@@ -74,10 +104,17 @@ const labels = {
     'Retour',
     'Rechercher …',
     'Tous les auteurs',
-    'Aucune méditation approuvée',
-    'Source originale',
+    'Aucun résultat',
+    'Ouvrir la source',
     'Auteur',
-    'Tous les thèmes'
+    'Tous les thèmes',
+    'Chargement …',
+    'Impossible de charger les textes.',
+    'Actualiser',
+    'Lire la méditation',
+    'Traducteur',
+    'Licence',
+    'Méditation indisponible.'
   ],
   pt: [
     'Biblioteca devocional',
@@ -86,10 +123,17 @@ const labels = {
     'Voltar',
     'Pesquisar …',
     'Todos os autores',
-    'Nenhum devocional aprovado',
-    'Fonte original',
+    'Sem resultados',
+    'Abrir fonte',
     'Autor',
-    'Todos os temas'
+    'Todos os temas',
+    'Carregando …',
+    'Não foi possível carregar os textos.',
+    'Atualizar',
+    'Ler devocional',
+    'Tradutor',
+    'Licença',
+    'Devocional indisponível.'
   ]
 };
 
@@ -180,24 +224,44 @@ const topicLabels = {
   ]
 };
 
+const sessions = new WeakMap();
+
 export function devotionalLibrary({
   root,
   lang = 'de',
+  api = null,
+  valid = () => true,
   get,
   save,
   close
 }) {
-  const t = labels[lang] || labels.de;
-  const topics = topicLabels[lang] || topicLabels.de;
+  if (!Object.hasOwn(labels, lang)) {
+    lang = 'de';
+  }
 
-  const items = getApprovedDevotionals(lang);
+  const t = labels[lang];
+  const topics = topicLabels[lang];
 
+  const session = {};
+  sessions.set(root, session);
+
+  let active = true;
+  let items = [];
   let selected = null;
   let category = '';
   let author = '';
   let query = '';
   let favoritesOnly = false;
   let busy = false;
+  let loading = false;
+  let message = '';
+  let requestNumber = 0;
+
+  const ready = () =>
+    active &&
+    valid() &&
+    root.isConnected &&
+    sessions.get(root) === session;
 
   function element(tag, text) {
     const node = document.createElement(tag);
@@ -223,7 +287,9 @@ export function devotionalLibrary({
       color:#e4c58c;
     `;
 
-    b.onclick = action;
+    b.onclick = () => {
+      if (ready()) action();
+    };
 
     return b;
   }
@@ -246,12 +312,25 @@ export function devotionalLibrary({
     const values = get();
 
     return Array.isArray(values)
-      ? values.filter(id => typeof id === 'string')
+      ? values.filter(
+          id => typeof id === 'string'
+        )
       : [];
   }
 
+  function categoryName(id) {
+    const index = categories.indexOf(id);
+    return topics[index] || id || '';
+  }
+
+  function references(item) {
+    return Array.isArray(item.bibleReferences)
+      ? item.bibleReferences.join(' · ')
+      : '';
+  }
+
   async function toggleFavorite(id) {
-    if (busy || !root.isConnected) return;
+    if (busy || !ready()) return;
 
     busy = true;
 
@@ -264,28 +343,135 @@ export function devotionalLibrary({
 
       await save(next);
 
-      if (root.isConnected) render();
+      if (ready()) render();
 
     } catch (error) {
-      alert(error.message);
+      if (ready()) {
+        alert(error.message);
+      }
     } finally {
       busy = false;
     }
   }
 
-  function categoryName(id) {
-    const index = categories.indexOf(id);
-    return topics[index] || id || '';
+  async function reload() {
+    if (!ready() || busy) return;
+
+    const request = ++requestNumber;
+
+    loading = true;
+    message = '';
+    items = [];
+    selected = null;
+
+    render();
+
+    try {
+      const result =
+        await loadApprovedDevotionals({
+          api,
+          lang,
+          valid: () =>
+            ready() &&
+            request === requestNumber
+        });
+
+      if (
+        !ready() ||
+        request !== requestNumber
+      ) return;
+
+      items = result;
+
+      if (
+        author &&
+        !items.some(x => x.author === author)
+      ) {
+        author = '';
+      }
+
+    } catch (error) {
+      if (
+        ready() &&
+        request === requestNumber
+      ) {
+        message = t[11];
+        console.error(error);
+      }
+
+    } finally {
+      if (
+        ready() &&
+        request === requestNumber
+      ) {
+        loading = false;
+        render();
+      }
+    }
   }
 
-  function references(item) {
-    return Array.isArray(item.bibleReferences)
-      ? item.bibleReferences.join(' · ')
-      : String(item.bibleReferences || '');
+  async function openDevotional(id) {
+    if (!ready() || busy || loading) {
+      return;
+    }
+
+    const request = ++requestNumber;
+
+    loading = true;
+    message = '';
+    selected = null;
+
+    render();
+
+    try {
+      const item =
+        await loadPublishedDevotional({
+          api,
+          id,
+          lang,
+          valid: () =>
+            ready() &&
+            request === requestNumber
+        });
+
+      if (
+        !ready() ||
+        request !== requestNumber
+      ) return;
+
+      if (!item) {
+        items = items.filter(x => x.id !== id);
+        message = t[16];
+      } else {
+        items = items.map(
+          x => x.id === id ? item : x
+        );
+
+        selected = item.id;
+      }
+
+    } catch (error) {
+      if (
+        ready() &&
+        request === requestNumber
+      ) {
+        message = t[11];
+        console.error(error);
+      }
+
+    } finally {
+      if (
+        ready() &&
+        request === requestNumber
+      ) {
+        loading = false;
+        render();
+      }
+    }
   }
 
   function render() {
-    if (!root.isConnected) return;
+    if (!ready()) return;
 
     root.replaceChildren();
 
@@ -293,8 +479,10 @@ export function devotionalLibrary({
       button('← ' + t[3], () => {
         if (selected !== null) {
           selected = null;
-          render();
+          reload();
         } else {
+          active = false;
+          requestNumber++;
           close();
         }
       })
@@ -304,6 +492,21 @@ export function devotionalLibrary({
     heading.style.color = '#c9a76a';
 
     root.appendChild(heading);
+
+    if (loading) {
+      root.appendChild(
+        element('p', t[10])
+      );
+
+      return;
+    }
+
+    if (message) {
+      const warning = element('p', message);
+      warning.style.color = '#c9a76a';
+
+      root.appendChild(warning);
+    }
 
     if (selected !== null) {
       const item = items.find(
@@ -318,18 +521,18 @@ export function devotionalLibrary({
 
       const detail = card();
 
-      const title = element('h2', item.title);
+      const title = element(
+        'h2', item.title
+      );
 
       const reference = element(
-        'p',
-        references(item)
+        'p', references(item)
       );
 
       reference.style.color = '#e4c58c';
 
       const text = element(
-        'p',
-        item.text || ''
+        'p', item.text
       );
 
       text.style.cssText = `
@@ -338,12 +541,33 @@ export function devotionalLibrary({
       `;
 
       detail.append(
-        element('small', categoryName(item.category)),
+        element(
+          'small',
+          categoryName(item.category)
+        ),
         title,
         reference,
-        element('p', t[8] + ': ' + item.author),
+        element(
+          'p', t[8] + ': ' + item.author
+        ),
         text,
-        element('small', item.originalWork)
+        element('p', item.originalWork)
+      );
+
+      if (item.translator) {
+        detail.append(
+          element(
+            'p',
+            t[14] + ': ' + item.translator
+          )
+        );
+      }
+
+      detail.append(
+        element(
+          'small',
+          t[15] + ': ' + item.license
+        )
       );
 
       try {
@@ -390,7 +614,9 @@ export function devotionalLibrary({
         author = '';
         query = '';
         render();
-      })
+      }),
+
+      button('↻ ' + t[12], reload)
     );
 
     const search = element('input');
@@ -417,7 +643,8 @@ export function devotionalLibrary({
 
     topicGrid.style.cssText = `
       display:grid;
-      grid-template-columns:repeat(2,minmax(0,1fr));
+      grid-template-columns:
+        repeat(2,minmax(0,1fr));
       gap:6px;
       margin:12px 0;
     `;
@@ -439,15 +666,22 @@ export function devotionalLibrary({
 
     const authors = element('select');
 
-    const allAuthors = element('option', t[5]);
-    allAuthors.value = '';
+    const allAuthors = element(
+      'option', t[5]
+    );
 
+    allAuthors.value = '';
     authors.appendChild(allAuthors);
 
     [...new Set(items.map(x => x.author))]
-      .sort()
+      .sort((a, b) =>
+        a.localeCompare(b, lang)
+      )
       .forEach(name => {
-        const option = element('option', name);
+        const option = element(
+          'option', name
+        );
+
         option.value = name;
         authors.appendChild(option);
       });
@@ -465,6 +699,8 @@ export function devotionalLibrary({
     root.appendChild(list);
 
     function renderList() {
+      if (!ready()) return;
+
       list.replaceChildren();
 
       const filtered = items.filter(item => {
@@ -497,7 +733,10 @@ export function devotionalLibrary({
       });
 
       if (!filtered.length) {
-        list.appendChild(element('p', t[6]));
+        list.appendChild(
+          element('p', t[6])
+        );
+
         return;
       }
 
@@ -517,10 +756,10 @@ export function devotionalLibrary({
           element('p', item.author),
           element('small', references(item)),
 
-          button(item.title, () => {
-            selected = item.id;
-            render();
-          }),
+          button(
+            t[13] + ' →',
+            () => openDevotional(item.id)
+          ),
 
           button(
             favorites().includes(item.id)
@@ -542,5 +781,5 @@ export function devotionalLibrary({
     renderList();
   }
 
-  render();
+  reload();
 }
