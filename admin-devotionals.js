@@ -1,5 +1,5 @@
 
-
+import { adminReviewPanel } from './admin-review-panel.js';
 import { adminEditor } from './admin-editor.js';
 
 const categories = {
