@@ -1,6 +1,6 @@
 
 
-const cache = 'gracefuel-v5';
+const cache = 'gracefuel-v6';
 
 const files = [
   './',
@@ -11,6 +11,7 @@ const files = [
   './dashboard.js',
   './bible.js',
   './prayer.js',
+  './devotional.js',
   './bible-de.json',
   './bible-en.json',
   './bible-ru.json',
@@ -57,14 +58,14 @@ self.addEventListener('fetch', event => {
   )) return;
 
   event.respondWith(
-    fetch(request,{cache:'no-cache'})
+    fetch(request, {cache:'no-cache'})
       .then(response => {
         if (response.ok) {
           const copy = response.clone();
 
           event.waitUntil(
             caches.open(cache)
-              .then(c => c.put(request,copy))
+              .then(c => c.put(request, copy))
           );
         }
 
@@ -81,9 +82,10 @@ self.addEventListener('fetch', event => {
           if (home) return home;
         }
 
-        return new Response('Offline',{
+        return new Response('Offline', {
           status:503
         });
       })
   );
 });
+
