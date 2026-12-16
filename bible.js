@@ -592,3 +592,276 @@ verseObserver.observe(document.body, {
 
 decorateVerses();
 
+const personalBibleLabels = {
+  de: ['Meine Bibel','Lesezeichen','Markierungen','Meine Notizen','Noch keine Einträge','Alle Farben','Zum Kapitel','Zurück'],
+  en: ['My Bible','Bookmarks','Highlights','My notes','No entries yet','All colors','Open chapter','Back'],
+  ru: ['Моя Библия','Закладки','Выделения','Мои заметки','Пока нет записей','Все цвета','Открыть главу','Назад'],
+  es: ['Mi Biblia','Marcadores','Resaltados','Mis notas','Sin entradas','Todos los colores','Abrir capítulo','Volver'],
+  fr: ['Ma Bible','Signets','Surlignages','Mes notes','Aucune entrée','Toutes les couleurs','Ouvrir le chapitre','Retour'],
+  pt: ['Minha Bíblia','Marcadores','Destaques','Minhas notas','Sem registros','Todas as cores','Abrir capítulo','Voltar']
+};
+
+function personalBibleLanguage() {
+  return personalBibleLabels[
+    document.documentElement.lang
+  ] || personalBibleLabels.de;
+}
+
+function personalBibleButton(label, action) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.style.cssText = `
+    padding:12px;
+    margin:4px;
+    border:1px solid #665437;
+    border-radius:12px;
+    background:#202020;
+    color:#e4c58c;
+    cursor:pointer;
+  `;
+  button.onclick = action;
+  return button;
+}
+
+function installPersonalBible() {
+  const content = document.getElementById('bible-content');
+
+  if (!content || document.getElementById('personal-bible-nav')) return;
+
+  const t = personalBibleLanguage();
+  const nav = document.createElement('div');
+  nav.id = 'personal-bible-nav';
+
+  nav.style.cssText = `
+    margin:16px 0;
+    padding:16px;
+    background:#171717;
+    border:1px solid #51432d;
+    border-radius:16px;
+  `;
+
+  const heading = document.createElement('h2');
+  heading.textContent = t[0];
+  heading.style.color = '#c9a76a';
+
+  nav.appendChild(heading);
+
+  nav.appendChild(personalBibleButton(
+    '☆ ' + t[1],
+    () => openPersonalBible('bookmark')
+  ));
+
+  nav.appendChild(personalBibleButton(
+    '◈ ' + t[2],
+    () => openPersonalBible('color')
+  ));
+
+  nav.appendChild(personalBibleButton(
+    '✎ ' + t[3],
+    () => openPersonalBible('note')
+  ));
+
+  content.before(nav);
+}
+
+async function openPersonalBible(type) {
+  document.getElementById('personal-bible-overlay')?.remove();
+
+  const t = personalBibleLanguage();
+  const data = readVerseData();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'personal-bible-overlay';
+
+  overlay.style.cssText = `
+    position:fixed;
+    inset:0;
+    z-index:10000;
+    background:#101010;
+    color:#f5f0e6;
+    overflow-y:auto;
+    padding:24px;
+    padding-top:max(24px,env(safe-area-inset-top));
+    padding-bottom:60px;
+    box-sizing:border-box;
+  `;
+
+  overlay.appendChild(personalBibleButton(
+    '← ' + t[7],
+    () => overlay.remove()
+  ));
+
+  const heading = document.createElement('h1');
+
+  heading.textContent =
+    type === 'bookmark' ? t[1] :
+    type === 'color' ? t[2] : t[3];
+
+  heading.style.color = '#c9a76a';
+  overlay.appendChild(heading);
+
+  const filters = document.createElement('div');
+  const results = document.createElement('div');
+
+  overlay.append(filters, results);
+  document.body.appendChild(overlay);
+
+  let selectedColor = null;
+
+  async function displayEntries() {
+    results.replaceChildren();
+
+    const entries = Object.entries(data).filter(
+      ([key, item]) =>
+        key.startsWith('ELB1905:') &&
+        item[type] &&
+        (!selectedColor || item.color === selectedColor)
+    );
+
+    if (!entries.length) {
+      results.textContent = t[4];
+      return;
+    }
+
+    let bible;
+
+    try {
+      bible = await loadGermanBible();
+    } catch {
+      bible = {};
+    }
+
+    results.replaceChildren();
+
+    for (const [key, item] of entries) {
+      const [, book, chapter, number] = key.split(':');
+
+      const bookName =
+        bibleBooks.find(b => b[0] === book)?.[1] || book;
+
+      const verse = bible[book]?.[chapter]?.find(
+        v => String(v[0]) === number
+      );
+
+      const card = document.createElement('div');
+
+      card.style.cssText = `
+        background:#1b1b1b;
+        border:1px solid #383838;
+        border-left:4px solid ${item.color || '#c9a76a'};
+        border-radius:14px;
+        padding:16px;
+        margin:14px 0;
+      `;
+
+      const reference = document.createElement('h3');
+      reference.textContent =
+        bookName + ' ' + chapter + ':' + number;
+
+      reference.style.color = '#c9a76a';
+      card.appendChild(reference);
+
+      const text = document.createElement('p');
+      text.textContent = verse?.[1] || '';
+      text.style.lineHeight = '1.7';
+      card.appendChild(text);
+
+      if (item.note) {
+        const note = document.createElement('p');
+        note.textContent = '✎ ' + item.note;
+
+        note.style.cssText = `
+          background:#29251d;
+          padding:12px;
+          border-radius:8px;
+          white-space:pre-wrap;
+        `;
+
+        card.appendChild(note);
+      }
+
+      card.appendChild(personalBibleButton(
+        t[6] + ' →',
+        async () => {
+          overlay.remove();
+
+          const bookSelect =
+            document.getElementById('bible-book');
+
+          const chapterSelect =
+            document.getElementById('bible-chapter');
+
+          if (!bookSelect || !chapterSelect) return;
+
+          bookSelect.value = book;
+
+          bookSelect.dispatchEvent(
+            new Event('change', {bubbles:true})
+          );
+
+          chapterSelect.value = chapter;
+
+          await showBibleChapter();
+
+          decorateVerses();
+
+          const paragraphs = document.querySelectorAll(
+            '#bible-content p'
+          );
+
+          for (const p of paragraphs) {
+            if (p.querySelector('sup')?.textContent === number) {
+              p.scrollIntoView({
+                behavior:'smooth',
+                block:'center'
+              });
+              break;
+            }
+          }
+        }
+      ));
+
+      results.appendChild(card);
+    }
+  }
+
+  if (type === 'color') {
+    filters.appendChild(personalBibleButton(
+      t[5],
+      () => {
+        selectedColor = null;
+        displayEntries();
+      }
+    ));
+
+    verseColors.forEach(color => {
+      const b = personalBibleButton(' ', () => {
+        selectedColor = color;
+        displayEntries();
+      });
+
+      b.style.background = color;
+      b.style.width = '34px';
+      b.style.height = '34px';
+      b.style.borderRadius = '50%';
+
+      b.setAttribute('aria-label', color);
+      filters.appendChild(b);
+    });
+  }
+
+  await displayEntries();
+}
+
+const personalBibleObserver = new MutationObserver(
+  installPersonalBible
+);
+
+personalBibleObserver.observe(document.body, {
+  childList:true,
+  subtree:true
+});
+
+installPersonalBible();
+
