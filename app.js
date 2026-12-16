@@ -1,3 +1,11 @@
+
+import {
+  dashboardText,
+  navigation,
+  dailyCard,
+  dashboard
+} from './dashboard.js';
+
 import {training} from './training.js';
 import {firebaseConfig} from './config.js';
 const langs=['de','en','ru','es','fr','pt'];
