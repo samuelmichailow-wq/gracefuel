@@ -51,6 +51,37 @@ service cloud.firestore {
       ];
     }
 
+    function publicAbsentAfter(id, lang) {
+      let publicId = id + '_' + lang;
+
+      return !existsAfter(
+        /databases/$(database)/documents/publicDevotionals/$(publicId)
+      );
+    }
+
+    function allPublicAbsentAfter(id) {
+      return publicAbsentAfter(id, 'de')
+        && publicAbsentAfter(id, 'en')
+        && publicAbsentAfter(id, 'ru')
+        && publicAbsentAfter(id, 'es')
+        && publicAbsentAfter(id, 'fr')
+        && publicAbsentAfter(id, 'pt');
+    }
+
+    function publicationOnlyUpdate() {
+      return request.resource.data
+        .diff(resource.data)
+        .affectedKeys()
+        .hasOnly([
+          'status',
+          'published',
+          'updatedAt'
+        ])
+
+        && request.resource.data.status == 'approved'
+        && request.resource.data.published == true;
+    }
+
     function validPublicDevotional(publicId) {
       let d = request.resource.data;
 
@@ -90,8 +121,9 @@ service cloud.firestore {
         && d.id == publicId
 
         && d.devotionalId is string
-        && d.devotionalId.size() > 0
-        && d.devotionalId.size() <= 100
+        && d.devotionalId.matches(
+          '^[a-zA-Z0-9_-]{1,100}$'
+        )
 
         && validLanguage(d.language)
 
@@ -263,10 +295,27 @@ service cloud.firestore {
 
       allow read: if isAdmin();
 
-      allow create, update, delete: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.id == devotionalId
+        && request.resource.data.status == 'draft'
+        && request.resource.data.published == false
+        && allPublicAbsentAfter(devotionalId);
+
+      allow update: if isAdmin()
+        && request.resource.data.id == devotionalId
+        && (
+          publicationOnlyUpdate()
+          || allPublicAbsentAfter(devotionalId)
+        );
+
+      allow delete: if isAdmin()
+        && allPublicAbsentAfter(devotionalId);
     }
 
     match /publicDevotionals/{publicId} {
+
+      // Normal user access remains locked
+      // until publication tests are completed.
 
       allow read: if isAdmin();
 
@@ -328,3 +377,4 @@ service cloud.firestore {
     }
   }
 }
+
