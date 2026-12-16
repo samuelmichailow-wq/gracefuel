@@ -1,4 +1,9 @@
 
+
+import {
+  adminLanguageReview
+} from './admin-language-review.js';
+
 export const translationLanguages = {
   de: 'Deutsch',
   en: 'Englisch',
@@ -7,6 +12,27 @@ export const translationLanguages = {
   fr: 'Französisch',
   pt: 'Portugiesisch'
 };
+
+const flags = {
+  de: '🇩🇪',
+  en: '🇬🇧',
+  ru: '🇷🇺',
+  es: '🇪🇸',
+  fr: '🇫🇷',
+  pt: '🇵🇹'
+};
+
+function element(tag, text = '') {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function button(text) {
+  const node = element('button', text);
+  node.type = 'button';
+  return node;
+}
 
 export function adminTranslations({
   root,
@@ -19,11 +45,11 @@ export function adminTranslations({
 
   root.replaceChildren();
 
-  function element(tag, text = '') {
-    const node = document.createElement(tag);
-    node.textContent = text;
-    return node;
-  }
+  let active = true;
+  let busy = false;
+
+  const ready = () =>
+    valid() && active && root.isConnected;
 
   const heading = element(
     'h2', 'Übersetzungen verwalten'
@@ -33,21 +59,70 @@ export function adminTranslations({
     'h3', item.title || item.id
   );
 
-  const back = element(
-    'button', 'Zurück'
+  title.style.color = '#c9a76a';
+
+  const author = element(
+    'p', item.author || '—'
   );
 
-  back.type = 'button';
-
-  let busy = false;
+  const back = button('← Andachtsverwaltung');
 
   back.onclick = () => {
-    if (valid() && !busy) close();
+    if (!ready() || busy) return;
+
+    active = false;
+    close();
   };
+
+  const available = Object.keys(
+    translationLanguages
+  ).filter(
+    lang =>
+      item.translations?.[lang]?.text?.trim()
+  ).length;
+
+  const approved = Object.keys(
+    translationLanguages
+  ).filter(lang => {
+    const t = item.translations?.[lang];
+
+    return t?.approved === true &&
+           t?.rightsApproved === true &&
+           t?.commercialUse === true;
+  }).length;
+
+  const summary = element('div');
+  summary.className = 'faith-card';
+
+  summary.append(
+    element(
+      'p',
+      'Vorhandene Sprachfassungen: ' +
+      available + ' / 6'
+    ),
+    element(
+      'p',
+      'Geprüfte Sprachfassungen: ' +
+      approved + ' / 6'
+    )
+  );
 
   const list = element('div');
 
-  root.append(back, heading, title, list);
+  root.append(
+    back,
+    heading,
+    title,
+    author,
+    summary,
+    list
+  );
+
+  const canReview =
+    item.rights?.approved === true &&
+    item.rights?.commercialUse === true &&
+    item.theology?.approved === true &&
+    item.status !== 'disabled';
 
   for (const [lang, name] of
     Object.entries(translationLanguages)) {
@@ -58,27 +133,36 @@ export function adminTranslations({
     const translation =
       item.translations?.[lang];
 
+    const exists =
+      !!translation?.text?.trim();
+
     const isOriginal =
       lang === item.originalLanguage;
 
-    const languageTitle = element('h3', name);
+    const isApproved =
+      exists &&
+      translation.approved === true &&
+      translation.rightsApproved === true &&
+      translation.commercialUse === true;
+
+    const languageTitle = element(
+      'h3', flags[lang] + ' ' + name
+    );
 
     const status = element(
       'p',
       isOriginal
         ? 'Originalsprache'
-        : translation
+        : exists
           ? 'Übersetzung vorhanden'
           : 'Übersetzung fehlt'
     );
 
     const approval = element(
       'p',
-      translation?.approved === true &&
-      translation?.rightsApproved === true &&
-      translation?.commercialUse === true
-        ? '✓ Freigegeben'
-        : '○ Prüfung ausstehend'
+      isApproved
+        ? '✓ Sprachprüfung abgeschlossen'
+        : '○ Sprachprüfung ausstehend'
     );
 
     approval.style.color = '#c9a76a';
@@ -89,23 +173,76 @@ export function adminTranslations({
       approval
     );
 
+    if (exists) {
+      card.append(
+        element(
+          'p',
+          translation.title || ''
+        )
+      );
+    }
+
     if (!isOriginal) {
-      const edit = element(
-        'button',
-        translation
+      const edit = button(
+        exists
           ? 'Übersetzung bearbeiten'
           : '+ Übersetzung hinzufügen'
       );
 
-      edit.type = 'button';
-
       edit.onclick = () => {
-        if (!valid() || busy) return;
+        if (!ready() || busy) return;
 
+        active = false;
         openEditor(lang, name);
       };
 
       card.append(edit);
+    }
+
+    if (exists) {
+      const review = button(
+        isApproved
+          ? 'Sprachprüfung erneut öffnen'
+          : 'Sprachfassung überprüfen'
+      );
+
+      review.style.color = '#c9a76a';
+
+      review.disabled = !canReview;
+
+      review.onclick = () => {
+        if (
+          !ready() ||
+          busy ||
+          !canReview
+        ) return;
+
+        active = false;
+
+        adminLanguageReview({
+          root,
+          api,
+          valid,
+          item,
+          lang,
+          close
+        });
+      };
+
+      card.append(review);
+
+      if (!canReview) {
+        const warning = element(
+          'p',
+          item.status === 'disabled'
+            ? 'Andacht ist deaktiviert.'
+            : 'Zuerst Quellenprüfung und theologische Prüfung abschließen.'
+        );
+
+        warning.style.color = '#c9a76a';
+
+        card.append(warning);
+      }
     }
 
     list.append(card);
@@ -120,7 +257,8 @@ export function adminTranslations({
       item.translations?.[lang] || {};
 
     const heading = element(
-      'h2', 'Übersetzung: ' + name
+      'h2',
+      flags[lang] + ' Übersetzung: ' + name
     );
 
     const form = element('form');
@@ -137,7 +275,9 @@ export function adminTranslations({
       const wrapper = element('label', label);
 
       const input = element(
-        key === 'text' ? 'textarea' : 'input'
+        key === 'text'
+          ? 'textarea'
+          : 'input'
       );
 
       input.name = key;
@@ -174,33 +314,32 @@ export function adminTranslations({
 
     const warning = element(
       'p',
-      'Die Übersetzung bleibt bis zur Prüfung unveröffentlicht.'
+      'Änderungen setzen die Freigabe dieser Sprachfassung zurück. Die Andacht bleibt unveröffentlicht.'
     );
 
     warning.style.color = '#c9a76a';
 
-    const save = element(
-      'button', 'Übersetzung speichern'
+    const save = button(
+      'Übersetzung speichern'
     );
 
     save.type = 'submit';
     save.className = 'primary-action';
 
-    const cancel = element(
-      'button', 'Abbrechen'
-    );
-
-    cancel.type = 'button';
-
+    const cancel = button('Abbrechen');
     const status = element('p');
 
-    const ready = () =>
+    const editorReady = () =>
       valid() && form.isConnected;
 
     cancel.onclick = () => {
-      if (ready() && !busy) {
+      if (editorReady() && !busy) {
         adminTranslations({
-          root, api, valid, item, close
+          root,
+          api,
+          valid,
+          item,
+          close
         });
       }
     };
@@ -221,7 +360,7 @@ export function adminTranslations({
         event.preventDefault();
         event.stopPropagation();
 
-        if (!ready() || busy) return;
+        if (!editorReady() || busy) return;
 
         if (!navigator.onLine) {
           status.textContent =
@@ -237,6 +376,14 @@ export function adminTranslations({
           'Übersetzung wird gespeichert…';
 
         try {
+          const uid = api.auth.currentUser?.uid;
+
+          if (!uid) {
+            throw Error(
+              'Anmeldung erforderlich.'
+            );
+          }
+
           const data = new FormData(form);
 
           const value = key =>
@@ -260,14 +407,21 @@ export function adminTranslations({
           }
 
           const ref = api.doc(
-            api.db, 'devotionals', item.id
+            api.db,
+            'devotionals',
+            item.id
           );
 
           await api.runTransaction(
             api.db,
             async tx => {
-              if (!ready()) {
-                throw Error('Zugriff abgelaufen.');
+              if (
+                !editorReady() ||
+                api.auth.currentUser?.uid !== uid
+              ) {
+                throw Error(
+                  'Zugriff abgelaufen.'
+                );
               }
 
               const snap = await tx.get(ref);
@@ -309,6 +463,7 @@ export function adminTranslations({
                 translator: value('translator'),
                 source: source.href,
                 license: value('license'),
+
                 text: String(
                   data.get('text') || ''
                 ),
@@ -316,28 +471,39 @@ export function adminTranslations({
                 origin: 'human',
                 approved: false,
                 rightsApproved: false,
-                commercialUse: false
+                commercialUse: false,
+
+                reviewedBy: null,
+                reviewedAt: null
               };
 
-              if (!ready()) {
-                throw Error('Zugriff abgelaufen.');
+              if (
+                !editorReady() ||
+                api.auth.currentUser?.uid !== uid
+              ) {
+                throw Error(
+                  'Zugriff abgelaufen.'
+                );
               }
 
               tx.update(ref, {
                 translations,
                 published: false,
-                status: latest.status === 'disabled'
-                  ? 'disabled'
-                  : 'pending',
+
+                status:
+                  latest.status === 'disabled'
+                    ? 'disabled'
+                    : 'pending',
+
                 updatedAt: api.serverTimestamp()
               });
             }
           );
 
-          if (ready()) close();
+          if (editorReady()) close();
 
         } catch (error) {
-          if (ready()) {
+          if (editorReady()) {
             status.textContent = error.message;
           }
         } finally {
