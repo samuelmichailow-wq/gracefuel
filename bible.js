@@ -1589,3 +1589,120 @@ bibleLanguageObserver.observe(document.body, {
 
 installBibleLanguage();
 
+const bibleNamesEN = [
+  'Genesis','Exodus','Leviticus','Numbers',
+  'Deuteronomy','Joshua','Judges','Ruth',
+  '1 Samuel','2 Samuel','1 Kings','2 Kings',
+  '1 Chronicles','2 Chronicles','Ezra',
+  'Nehemiah','Esther','Job','Psalms',
+  'Proverbs','Ecclesiastes','Song of Solomon',
+  'Isaiah','Jeremiah','Lamentations',
+  'Ezekiel','Daniel','Hosea','Joel','Amos',
+  'Obadiah','Jonah','Micah','Nahum',
+  'Habakkuk','Zephaniah','Haggai',
+  'Zechariah','Malachi','Matthew','Mark',
+  'Luke','John','Acts','Romans',
+  '1 Corinthians','2 Corinthians',
+  'Galatians','Ephesians','Philippians',
+  'Colossians','1 Thessalonians',
+  '2 Thessalonians','1 Timothy','2 Timothy',
+  'Titus','Philemon','Hebrews','James',
+  '1 Peter','2 Peter','1 John','2 John',
+  '3 John','Jude','Revelation'
+];
+
+const bibleNamesRU = [
+  'Бытие','Исход','Левит','Числа',
+  'Второзаконие','Иисус Навин','Судьи',
+  'Руфь','1 Царств','2 Царств',
+  '3 Царств','4 Царств',
+  '1 Паралипоменон','2 Паралипоменон',
+  'Ездра','Неемия','Есфирь','Иов',
+  'Псалтирь','Притчи','Екклесиаст',
+  'Песнь Песней','Исаия','Иеремия',
+  'Плач Иеремии','Иезекииль','Даниил',
+  'Осия','Иоиль','Амос','Авдий',
+  'Иона','Михей','Наум','Аввакум',
+  'Софония','Аггей','Захария','Малахия',
+  'Матфея','Марка','Луки','Иоанна',
+  'Деяния','Римлянам','1 Коринфянам',
+  '2 Коринфянам','Галатам','Ефесянам',
+  'Филиппийцам','Колоссянам',
+  '1 Фессалоникийцам','2 Фессалоникийцам',
+  '1 Тимофею','2 Тимофею','Титу',
+  'Филимону','Евреям','Иакова',
+  '1 Петра','2 Петра','1 Иоанна',
+  '2 Иоанна','3 Иоанна','Иуды',
+  'Откровение'
+];
+
+const bibleNamesDE =
+  bibleBooks.map(book => book[1]);
+
+function localBibleName(id) {
+  const index = bibleBooks.findIndex(
+    book => book[0] === id
+  );
+
+  const names =
+    activeBible === 'en' ? bibleNamesEN :
+    activeBible === 'ru' ? bibleNamesRU :
+    bibleNamesDE;
+
+  return names[index] || id;
+}
+
+function translateBibleNames() {
+  const book = document.getElementById('bible-book');
+
+  if (!book) return;
+
+  book.querySelectorAll('option').forEach(option => {
+    const name = localBibleName(option.value);
+
+    if (option.textContent !== name) {
+      option.textContent = name;
+    }
+  });
+
+  const groups = book.querySelectorAll('optgroup');
+
+  const t = bibleText[activeBible] || bibleText.de;
+
+  if (groups[0]) groups[0].label = t.old;
+  if (groups[1]) groups[1].label = t.new;
+
+  const chapter =
+    document.getElementById('bible-chapter');
+
+  const title =
+    document.querySelector('#bible-content h2');
+
+  if (title && chapter) {
+    const name =
+      localBibleName(book.value) + ' ' + chapter.value;
+
+    if (title.textContent !== name) {
+      title.textContent = name;
+    }
+  }
+}
+
+const displayBeforeNames = showBibleChapter;
+
+showBibleChapter = async function () {
+  await displayBeforeNames();
+  translateBibleNames();
+};
+
+const bibleNamesObserver = new MutationObserver(
+  translateBibleNames
+);
+
+bibleNamesObserver.observe(document.body, {
+  childList: true,
+  subtree: true
+});
+
+translateBibleNames();
+
