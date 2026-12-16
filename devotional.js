@@ -1,155 +1,183 @@
 
-const translations = {
-  de: {
-    title: 'Andachtsbibliothek',
-    discover: 'Entdecken',
-    favorites: 'Favoriten',
-    back: 'Zurück',
-    empty: 'Noch keine Favoriten',
-    pending: 'Andachtstext folgt nach Prüfung.',
-    topics: ['Glaube','Gebet','Dankbarkeit','Disziplin','Hoffnung','Versuchung'],
-    titles: [
-      'Gott von ganzem Herzen vertrauen',
-      'Beten ohne Unterlass',
-      'Dankbar in jeder Lebenslage',
-      'Selbstbeherrschung',
-      'Hoffnung in schwierigen Zeiten',
-      'Versuchungen widerstehen'
-    ],
-    refs: [
-      'Sprüche 3,5–6',
-      '1. Thessalonicher 5,17',
-      '1. Thessalonicher 5,18',
-      'Galater 5,22–23',
-      'Römer 15,13',
-      'Jakobus 4,7'
-    ]
-  },
-  en: {
-    title: 'Devotional Library',
-    discover: 'Discover',
-    favorites: 'Favorites',
-    back: 'Back',
-    empty: 'No favorites yet',
-    pending: 'Devotional text pending review.',
-    topics: ['Faith','Prayer','Gratitude','Discipline','Hope','Temptation'],
-    titles: [
-      'Trust God with all your heart',
-      'Pray without ceasing',
-      'Give thanks in all circumstances',
-      'Self-control',
-      'Hope in difficult times',
-      'Resisting temptation'
-    ],
-    refs: [
-      'Proverbs 3:5–6',
-      '1 Thessalonians 5:17',
-      '1 Thessalonians 5:18',
-      'Galatians 5:22–23',
-      'Romans 15:13',
-      'James 4:7'
-    ]
-  },
-  ru: {
-    title: 'Духовные размышления',
-    discover: 'Обзор',
-    favorites: 'Избранное',
-    back: 'Назад',
-    empty: 'Пока нет избранного',
-    pending: 'Текст будет добавлен после проверки.',
-    topics: ['Вера','Молитва','Благодарность','Дисциплина','Надежда','Искушение'],
-    titles: [
-      'Доверяй Богу всем сердцем',
-      'Непрестанно молитесь',
-      'Благодарность во всех обстоятельствах',
-      'Воздержание',
-      'Надежда в трудные времена',
-      'Противостояние искушениям'
-    ],
-    refs: [
-      'Притчи 3:5–6',
-      '1 Фессалоникийцам 5:17',
-      '1 Фессалоникийцам 5:18',
-      'Галатам 5:22–23',
-      'Римлянам 15:13',
-      'Иакова 4:7'
-    ]
-  },
-  es: {
-    title: 'Biblioteca devocional',
-    discover: 'Explorar',
-    favorites: 'Favoritos',
-    back: 'Volver',
-    empty: 'Sin favoritos',
-    pending: 'Texto pendiente de revisión.',
-    topics: ['Fe','Oración','Gratitud','Disciplina','Esperanza','Tentación'],
-    titles: [
-      'Confía en Dios de todo corazón',
-      'Ora sin cesar',
-      'Da gracias en toda circunstancia',
-      'Dominio propio',
-      'Esperanza en tiempos difíciles',
-      'Resistir la tentación'
-    ],
-    refs: [
-      'Proverbios 3:5–6',
-      '1 Tesalonicenses 5:17',
-      '1 Tesalonicenses 5:18',
-      'Gálatas 5:22–23',
-      'Romanos 15:13',
-      'Santiago 4:7'
-    ]
-  },
-  fr: {
-    title: 'Bibliothèque de méditations',
-    discover: 'Découvrir',
-    favorites: 'Favoris',
-    back: 'Retour',
-    empty: 'Aucun favori',
-    pending: 'Texte en attente de validation.',
-    topics: ['Foi','Prière','Gratitude','Discipline','Espérance','Tentation'],
-    titles: [
-      'Faire confiance à Dieu de tout son cœur',
-      'Prier sans cesse',
-      'Rendre grâce en toute circonstance',
-      'Maîtrise de soi',
-      'Espérance dans les moments difficiles',
-      'Résister à la tentation'
-    ],
-    refs: [
-      'Proverbes 3:5–6',
-      '1 Thessaloniciens 5:17',
-      '1 Thessaloniciens 5:18',
-      'Galates 5:22–23',
-      'Romains 15:13',
-      'Jacques 4:7'
-    ]
-  },
-  pt: {
-    title: 'Biblioteca devocional',
-    discover: 'Explorar',
-    favorites: 'Favoritos',
-    back: 'Voltar',
-    empty: 'Nenhum favorito',
-    pending: 'Texto aguardando revisão.',
-    topics: ['Fé','Oração','Gratidão','Disciplina','Esperança','Tentação'],
-    titles: [
-      'Confie em Deus de todo o coração',
-      'Ore sem cessar',
-      'Dê graças em todas as circunstâncias',
-      'Domínio próprio',
-      'Esperança em tempos difíceis',
-      'Resistir à tentação'
-    ],
-    refs: [
-      'Provérbios 3:5–6',
-      '1 Tessalonicenses 5:17',
-      '1 Tessalonicenses 5:18',
-      'Gálatas 5:22–23',
-      'Romanos 15:13',
-      'Tiago 4:7'
-    ]
-  }
+import {
+  getApprovedDevotionals
+} from './devotional-content.js';
+
+const categories = [
+  'faith',
+  'prayer',
+  'gratitude',
+  'love',
+  'discipline',
+  'hope',
+  'temptation',
+  'forgiveness',
+  'discipleship',
+  'suffering',
+  'grace',
+  'growth'
+];
+
+const labels = {
+  de: [
+    'Andachtsbibliothek',
+    'Alle Andachten',
+    'Favoriten',
+    'Zurück',
+    'Andachten suchen …',
+    'Alle Autoren',
+    'Noch keine freigegebenen Andachten',
+    'Originalquelle',
+    'Autor',
+    'Alle Themen'
+  ],
+  en: [
+    'Devotional Library',
+    'All devotionals',
+    'Favorites',
+    'Back',
+    'Search devotionals …',
+    'All authors',
+    'No approved devotionals yet',
+    'Original source',
+    'Author',
+    'All topics'
+  ],
+  ru: [
+    'Духовные размышления',
+    'Все размышления',
+    'Избранное',
+    'Назад',
+    'Поиск …',
+    'Все авторы',
+    'Нет утверждённых текстов',
+    'Первоисточник',
+    'Автор',
+    'Все темы'
+  ],
+  es: [
+    'Biblioteca devocional',
+    'Todos los devocionales',
+    'Favoritos',
+    'Volver',
+    'Buscar …',
+    'Todos los autores',
+    'Sin devocionales aprobados',
+    'Fuente original',
+    'Autor',
+    'Todos los temas'
+  ],
+  fr: [
+    'Bibliothèque de méditations',
+    'Toutes les méditations',
+    'Favoris',
+    'Retour',
+    'Rechercher …',
+    'Tous les auteurs',
+    'Aucune méditation approuvée',
+    'Source originale',
+    'Auteur',
+    'Tous les thèmes'
+  ],
+  pt: [
+    'Biblioteca devocional',
+    'Todos os devocionais',
+    'Favoritos',
+    'Voltar',
+    'Pesquisar …',
+    'Todos os autores',
+    'Nenhum devocional aprovado',
+    'Fonte original',
+    'Autor',
+    'Todos os temas'
+  ]
+};
+
+const topicLabels = {
+  de: [
+    'Glaube',
+    'Gebet',
+    'Dankbarkeit',
+    'Gottes Liebe',
+    'Disziplin',
+    'Hoffnung',
+    'Versuchung',
+    'Vergebung',
+    'Nachfolge',
+    'Leid und Sorgen',
+    'Gnade',
+    'Geistliches Wachstum'
+  ],
+  en: [
+    'Faith',
+    'Prayer',
+    'Gratitude',
+    'God’s Love',
+    'Discipline',
+    'Hope',
+    'Temptation',
+    'Forgiveness',
+    'Discipleship',
+    'Suffering',
+    'Grace',
+    'Spiritual Growth'
+  ],
+  ru: [
+    'Вера',
+    'Молитва',
+    'Благодарность',
+    'Божья любовь',
+    'Дисциплина',
+    'Надежда',
+    'Искушение',
+    'Прощение',
+    'Следование за Христом',
+    'Страдания',
+    'Благодать',
+    'Духовный рост'
+  ],
+  es: [
+    'Fe',
+    'Oración',
+    'Gratitud',
+    'Amor de Dios',
+    'Disciplina',
+    'Esperanza',
+    'Tentación',
+    'Perdón',
+    'Discipulado',
+    'Sufrimiento',
+    'Gracia',
+    'Crecimiento espiritual'
+  ],
+  fr: [
+    'Foi',
+    'Prière',
+    'Gratitude',
+    'Amour de Dieu',
+    'Discipline',
+    'Espérance',
+    'Tentation',
+    'Pardon',
+    'Vie de disciple',
+    'Souffrance',
+    'Grâce',
+    'Croissance spirituelle'
+  ],
+  pt: [
+    'Fé',
+    'Oração',
+    'Gratidão',
+    'Amor de Deus',
+    'Disciplina',
+    'Esperança',
+    'Tentação',
+    'Perdão',
+    'Discipulado',
+    'Sofrimento',
+    'Graça',
+    'Crescimento espiritual'
+  ]
 };
 
 export function devotionalLibrary({
@@ -159,20 +187,33 @@ export function devotionalLibrary({
   save,
   close
 }) {
-  const t = translations[lang] || translations.de;
-  let favoritesOnly = false;
+  const t = labels[lang] || labels.de;
+  const topics = topicLabels[lang] || topicLabels.de;
+
+  const items = getApprovedDevotionals(lang);
+
   let selected = null;
+  let category = '';
+  let author = '';
+  let query = '';
+  let favoritesOnly = false;
   let busy = false;
 
   function element(tag, text) {
     const node = document.createElement(tag);
-    if (text !== undefined) node.textContent = text;
+
+    if (text !== undefined) {
+      node.textContent = text;
+    }
+
     return node;
   }
 
   function button(text, action) {
     const b = element('button', text);
+
     b.type = 'button';
+
     b.style.cssText = `
       padding:12px;
       margin:4px;
@@ -181,12 +222,15 @@ export function devotionalLibrary({
       background:#202020;
       color:#e4c58c;
     `;
+
     b.onclick = action;
+
     return b;
   }
 
   function card() {
     const node = element('div');
+
     node.style.cssText = `
       background:#191919;
       border:1px solid #51432d;
@@ -194,16 +238,21 @@ export function devotionalLibrary({
       padding:16px;
       margin:12px 0;
     `;
+
     return node;
   }
 
   function favorites() {
     const values = get();
-    return Array.isArray(values) ? values : [];
+
+    return Array.isArray(values)
+      ? values.filter(id => typeof id === 'string')
+      : [];
   }
 
   async function toggleFavorite(id) {
     if (busy || !root.isConnected) return;
+
     busy = true;
 
     try {
@@ -224,13 +273,24 @@ export function devotionalLibrary({
     }
   }
 
+  function categoryName(id) {
+    const index = categories.indexOf(id);
+    return topics[index] || id || '';
+  }
+
+  function references(item) {
+    return Array.isArray(item.bibleReferences)
+      ? item.bibleReferences.join(' · ')
+      : String(item.bibleReferences || '');
+  }
+
   function render() {
     if (!root.isConnected) return;
 
     root.replaceChildren();
 
     root.appendChild(
-      button('← ' + t.back, () => {
+      button('← ' + t[3], () => {
         if (selected !== null) {
           selected = null;
           render();
@@ -240,90 +300,246 @@ export function devotionalLibrary({
       })
     );
 
-    const heading = element('h1', t.title);
+    const heading = element('h1', t[0]);
     heading.style.color = '#c9a76a';
+
     root.appendChild(heading);
 
     if (selected !== null) {
-      const id = selected;
-      const item = card();
+      const item = items.find(
+        x => x.id === selected
+      );
 
-      const category = element('small', t.topics[id]);
-      category.style.color = '#c9a76a';
+      if (!item) {
+        selected = null;
+        render();
+        return;
+      }
 
-      const title = element('h2', t.titles[id]);
-      const reference = element('p', t.refs[id]);
+      const detail = card();
+
+      const title = element('h2', item.title);
+
+      const reference = element(
+        'p',
+        references(item)
+      );
+
       reference.style.color = '#e4c58c';
 
-      item.append(
-        category,
+      const text = element(
+        'p',
+        item.text || ''
+      );
+
+      text.style.cssText = `
+        white-space:pre-wrap;
+        line-height:1.8;
+      `;
+
+      detail.append(
+        element('small', categoryName(item.category)),
         title,
         reference,
-        element('p', t.pending),
+        element('p', t[8] + ': ' + item.author),
+        text,
+        element('small', item.originalWork)
+      );
+
+      try {
+        const url = new URL(item.source);
+
+        if (url.protocol === 'https:') {
+          const link = element('a', t[7]);
+
+          link.href = url.href;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.style.color = '#c9a76a';
+
+          detail.appendChild(element('p'))
+            .appendChild(link);
+        }
+      } catch {}
+
+      detail.appendChild(
         button(
-          favorites().includes(id)
-            ? '♥ ' + t.favorites
-            : '♡ ' + t.favorites,
-          () => toggleFavorite(id)
+          favorites().includes(item.id)
+            ? '♥ ' + t[2]
+            : '♡ ' + t[2],
+          () => toggleFavorite(item.id)
         )
       );
 
-      root.appendChild(item);
+      root.appendChild(detail);
       return;
     }
 
     root.append(
-      button(t.discover, () => {
+      button(t[1], () => {
         favoritesOnly = false;
+        category = '';
+        author = '';
+        query = '';
         render();
       }),
-      button('♡ ' + t.favorites, () => {
+
+      button('♡ ' + t[2], () => {
         favoritesOnly = true;
+        category = '';
+        author = '';
+        query = '';
         render();
       })
     );
 
-    const ids = t.titles
-      .map((_, i) => i)
-      .filter(id =>
-        !favoritesOnly || favorites().includes(id)
-      );
+    const search = element('input');
 
-    if (!ids.length) {
-      root.appendChild(element('p', t.empty));
+    search.type = 'search';
+    search.placeholder = t[4];
+    search.value = query;
+
+    search.style.cssText = `
+      width:100%;
+      box-sizing:border-box;
+      padding:14px;
+      margin:12px 0;
+      background:#101010;
+      color:#f5f0e6;
+      border:1px solid #665437;
+      border-radius:12px;
+      font-size:16px;
+    `;
+
+    root.appendChild(search);
+
+    const topicGrid = element('div');
+
+    topicGrid.style.cssText = `
+      display:grid;
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:6px;
+      margin:12px 0;
+    `;
+
+    categories.forEach((id, index) => {
+      const b = button(topics[index], () => {
+        category = category === id ? '' : id;
+        render();
+      });
+
+      if (category === id) {
+        b.style.background = '#665437';
+      }
+
+      topicGrid.appendChild(b);
+    });
+
+    root.appendChild(topicGrid);
+
+    const authors = element('select');
+
+    const allAuthors = element('option', t[5]);
+    allAuthors.value = '';
+
+    authors.appendChild(allAuthors);
+
+    [...new Set(items.map(x => x.author))]
+      .sort()
+      .forEach(name => {
+        const option = element('option', name);
+        option.value = name;
+        authors.appendChild(option);
+      });
+
+    authors.value = author;
+
+    authors.onchange = () => {
+      author = authors.value;
+      renderList();
+    };
+
+    root.appendChild(authors);
+
+    const list = element('div');
+    root.appendChild(list);
+
+    function renderList() {
+      list.replaceChildren();
+
+      const filtered = items.filter(item => {
+        if (
+          favoritesOnly &&
+          !favorites().includes(item.id)
+        ) return false;
+
+        if (
+          category &&
+          item.category !== category
+        ) return false;
+
+        if (
+          author &&
+          item.author !== author
+        ) return false;
+
+        const searchable = [
+          item.title,
+          item.author,
+          item.text,
+          references(item),
+          categoryName(item.category)
+        ].join(' ').toLocaleLowerCase(lang);
+
+        return searchable.includes(
+          query.toLocaleLowerCase(lang)
+        );
+      });
+
+      if (!filtered.length) {
+        list.appendChild(element('p', t[6]));
+        return;
+      }
+
+      filtered.forEach(item => {
+        const entry = card();
+
+        const topic = element(
+          'small',
+          categoryName(item.category)
+        );
+
+        topic.style.color = '#c9a76a';
+
+        entry.append(
+          topic,
+          element('h3', item.title),
+          element('p', item.author),
+          element('small', references(item)),
+
+          button(item.title, () => {
+            selected = item.id;
+            render();
+          }),
+
+          button(
+            favorites().includes(item.id)
+              ? '♥'
+              : '♡',
+            () => toggleFavorite(item.id)
+          )
+        );
+
+        list.appendChild(entry);
+      });
     }
 
-    for (const id of ids) {
-      const item = card();
+    search.oninput = () => {
+      query = search.value;
+      renderList();
+    };
 
-      const category = element(
-        'small',
-        t.topics[id].toUpperCase()
-      );
-
-      category.style.color = '#c9a76a';
-
-      const title = element('h3', t.titles[id]);
-
-      const reference = element('p', t.refs[id]);
-      reference.style.color = '#e4c58c';
-
-      item.append(
-        category,
-        title,
-        reference,
-        button(t.discover, () => {
-          selected = id;
-          render();
-        }),
-        button(
-          favorites().includes(id) ? '♥' : '♡',
-          () => toggleFavorite(id)
-        )
-      );
-
-      root.appendChild(item);
-    }
+    renderList();
   }
 
   render();
