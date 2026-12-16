@@ -1,4 +1,5 @@
 
+
 rules_version = '2';
 
 service cloud.firestore {
@@ -27,7 +28,183 @@ service cloud.firestore {
         ).data.active == true;
     }
 
-    // Administratorrechte
+    function validLanguage(lang) {
+      return lang in [
+        'de', 'en', 'ru', 'es', 'fr', 'pt'
+      ];
+    }
+
+    function validCategory(category) {
+      return category in [
+        'faith',
+        'prayer',
+        'gratitude',
+        'love',
+        'discipline',
+        'hope',
+        'temptation',
+        'forgiveness',
+        'discipleship',
+        'suffering',
+        'grace',
+        'growth'
+      ];
+    }
+
+    function validPublicDevotional(publicId) {
+      let d = request.resource.data;
+
+      return d.keys().hasAll([
+          'id',
+          'devotionalId',
+          'language',
+          'title',
+          'text',
+          'author',
+          'originalWork',
+          'category',
+          'bibleReferences',
+          'source',
+          'license',
+          'published',
+          'updatedAt'
+        ])
+
+        && d.keys().hasOnly([
+          'id',
+          'devotionalId',
+          'language',
+          'title',
+          'text',
+          'author',
+          'originalWork',
+          'category',
+          'bibleReferences',
+          'source',
+          'license',
+          'translator',
+          'published',
+          'updatedAt'
+        ])
+
+        && d.id == publicId
+
+        && d.devotionalId is string
+        && d.devotionalId.size() > 0
+        && d.devotionalId.size() <= 100
+
+        && validLanguage(d.language)
+
+        && publicId ==
+          d.devotionalId + '_' + d.language
+
+        && d.title is string
+        && d.title.size() > 0
+        && d.title.size() <= 500
+
+        && d.text is string
+        && d.text.size() > 0
+        && d.text.size() <= 50000
+
+        && d.author is string
+        && d.author.size() > 0
+        && d.author.size() <= 500
+
+        && d.originalWork is string
+        && d.originalWork.size() > 0
+        && d.originalWork.size() <= 500
+
+        && validCategory(d.category)
+
+        && d.bibleReferences is list
+        && d.bibleReferences.size() > 0
+        && d.bibleReferences.size() <= 100
+
+        && d.source is string
+        && d.source.size() <= 2000
+        && d.source.matches('https://.+')
+
+        && d.license is string
+        && d.license.size() > 0
+        && d.license.size() <= 500
+
+        && (
+          !('translator' in d)
+          || (
+            d.translator is string
+            && d.translator.size() <= 500
+          )
+        )
+
+        && d.published == true
+        && d.updatedAt == request.time;
+    }
+
+    function approvedSource(d) {
+      let path =
+        /databases/$(database)/documents/devotionals/$(d.devotionalId);
+
+      return existsAfter(path)
+        && matchesApprovedSource(
+          d,
+          getAfter(path).data
+        );
+    }
+
+    function matchesApprovedSource(d, original) {
+      return original.status == 'approved'
+        && original.published == true
+        && original.origin == 'human'
+
+        && original.rights.approved == true
+        && original.rights.commercialUse == true
+
+        && original.theology.approved == true
+
+        && d.language in original.translations
+
+        && matchesTranslation(
+          d,
+          original,
+          original.translations[d.language]
+        );
+    }
+
+    function matchesTranslation(d, original, t) {
+      return t.approved == true
+        && t.rightsApproved == true
+        && t.commercialUse == true
+
+        && d.title == t.title
+        && d.text == t.text
+        && d.source == t.source
+
+        && d.author == original.author
+        && d.originalWork == original.originalWork
+        && d.category == original.category
+
+        && d.bibleReferences ==
+          original.bibleReferences
+
+        && (
+          (
+            d.language == original.originalLanguage
+            && t.origin == 'original'
+            && t.text == original.originalText
+            && d.license == original.license
+            && !('translator' in d)
+          )
+          ||
+          (
+            d.language != original.originalLanguage
+            && t.origin == 'human'
+            && t.translator is string
+            && t.translator.size() > 0
+            && d.translator == t.translator
+            && d.license == t.license
+          )
+        );
+    }
 
     match /admins/{uid} {
       allow get: if isOwner(uid);
@@ -35,19 +212,16 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
-    // Persönliche Nutzerdaten
-
     match /users/{uid} {
 
       allow read, write: if isOwner(uid);
-
-      // Gebetstagebuch
 
       match /prayers/{prayerId} {
 
         allow read, delete: if isOwner(uid);
 
         allow create, update: if isOwner(uid)
+
           && request.resource.data.keys().hasAll([
             'id',
             'title',
@@ -55,6 +229,7 @@ service cloud.firestore {
             'answered',
             'date'
           ])
+
           && request.resource.data.keys().hasOnly([
             'id',
             'title',
@@ -63,14 +238,19 @@ service cloud.firestore {
             'date',
             'answeredAt'
           ])
+
           && request.resource.data.id == prayerId
+
           && request.resource.data.title is string
           && request.resource.data.title.size() > 0
           && request.resource.data.title.size() <= 150
+
           && request.resource.data.note is string
           && request.resource.data.note.size() <= 10000
+
           && request.resource.data.answered is bool
           && request.resource.data.date is string
+
           && (
             !('answeredAt' in request.resource.data)
             || request.resource.data.answeredAt == null
@@ -79,31 +259,30 @@ service cloud.firestore {
       }
     }
 
-    // Andachtsbibliothek
-
     match /devotionals/{devotionalId} {
 
-      allow read: if isAdmin()
-        || (
-          isVerified()
-          && resource.data.status == 'approved'
-          && resource.data.published == true
-          && resource.data.origin == 'human'
-          && resource.data.rights.approved == true
-          && resource.data.rights.commercialUse == true
-          && resource.data.theology.approved == true
-        );
+      allow read: if isAdmin();
 
       allow create, update, delete: if isAdmin();
     }
 
-    // Gemeldete Andachten
+    match /publicDevotionals/{publicId} {
+
+      allow read: if isAdmin();
+
+      allow create, update: if isAdmin()
+        && validPublicDevotional(publicId)
+        && approvedSource(request.resource.data);
+
+      allow delete: if isAdmin();
+    }
 
     match /devotionalReports/{reportId} {
 
       allow read, delete: if isAdmin();
 
       allow create: if isVerified()
+
         && request.resource.data.keys().hasAll([
           'uid',
           'devotionalId',
@@ -112,6 +291,7 @@ service cloud.firestore {
           'createdAt',
           'status'
         ])
+
         && request.resource.data.keys().hasOnly([
           'uid',
           'devotionalId',
@@ -120,10 +300,14 @@ service cloud.firestore {
           'createdAt',
           'status'
         ])
-        && request.resource.data.uid == request.auth.uid
+
+        && request.resource.data.uid ==
+          request.auth.uid
+
         && request.resource.data.devotionalId is string
         && request.resource.data.devotionalId.size() > 0
         && request.resource.data.devotionalId.size() <= 100
+
         && request.resource.data.reason in [
           'theological_error',
           'incorrect_translation',
@@ -131,9 +315,13 @@ service cloud.firestore {
           'copyright_issue',
           'other'
         ]
+
         && request.resource.data.note is string
         && request.resource.data.note.size() <= 2000
-        && request.resource.data.createdAt == request.time
+
+        && request.resource.data.createdAt ==
+          request.time
+
         && request.resource.data.status == 'open';
 
       allow update: if isAdmin();
