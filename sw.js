@@ -1,6 +1,6 @@
 
 
-const cache = 'gracefuel-v6';
+const cache = 'gracefuel-v8';
 
 const files = [
   './',
@@ -12,6 +12,7 @@ const files = [
   './bible.js',
   './prayer.js',
   './devotional.js',
+  './devotional-policy.js',
   './devotional-content.js',
 './devotional-sources.js',
   './bible-de.json',
