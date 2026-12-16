@@ -283,3 +283,91 @@ if (api) {
 }
 
 render();
+import { prayerJournal } from './prayer.js';
+
+const prayerTitles = {
+  de: ['Gebetstagebuch','Meine Gebete öffnen'],
+  en: ['Prayer Journal','Open my prayers'],
+  ru: ['Молитвенный дневник','Мои молитвы'],
+  es: ['Diario de oración','Mis oraciones'],
+  fr: ['Journal de prière','Mes prières'],
+  pt: ['Diário de oração','Minhas orações']
+};
+
+let prayerOpen = false;
+let prayerPreview = [];
+
+const renderBeforePrayer = render;
+
+render = function () {
+  renderBeforePrayer();
+
+  if (page !== 2) {
+    prayerOpen = false;
+    prayerPreview = [];
+    return;
+  }
+
+  const view = document.getElementById('view');
+  const lang = state.lang || 'de';
+  const t = prayerTitles[lang] || prayerTitles.de;
+
+  if (prayerOpen) {
+    prayerJournal({
+      root:view,
+      lang:lang,
+
+      get:() => prayerPreview,
+
+      save:async items => {
+        prayerPreview = items;
+      },
+
+      close:() => {
+        prayerOpen = false;
+        render();
+      }
+    });
+
+    return;
+  }
+
+  if (bibleOpen) return;
+
+  const card = document.createElement('div');
+  card.className = 'faith-card';
+
+  const title = document.createElement('h2');
+  title.textContent = t[0];
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'primary-action';
+  button.textContent = t[1];
+
+  button.onclick = () => {
+    prayerOpen = true;
+    render();
+  };
+
+  card.append(title,button);
+
+  const bibleCard = view.querySelector('.faith-card');
+
+  if (bibleCard) {
+    bibleCard.after(card);
+  } else {
+    view.prepend(card);
+  }
+};
+
+if (api) {
+  api.onAuthStateChanged(api.auth,() => {
+    prayerOpen = false;
+    prayerPreview = [];
+    render();
+  });
+}
+
+render();
+
