@@ -83,3 +83,35 @@ function renderDashboard() {
     `;
   }
 }
+
+const originalRender = render;
+
+render = function () {
+  originalRender();
+  renderDashboard();
+};
+
+document.addEventListener('click', async e => {
+  if (!e.target.closest('#shareVerse')) return;
+
+  const d = dashboardText[state.lang];
+  const text = faith[state.lang][idx()] +
+    '\n' + d.refs[idx()] +
+    ' · ' + d.paraphrase +
+    '\n\ngracefuel.';
+
+  try {
+    if (navigator.share) {
+      await navigator.share({ text });
+    } else {
+      await navigator.clipboard.writeText(text);
+      msg('✓');
+    }
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      console.error(error);
+    }
+  }
+});
+
+render();
