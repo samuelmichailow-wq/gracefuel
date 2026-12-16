@@ -213,13 +213,17 @@ render = function () {
       uid === (user?.uid || null) &&
       bibleReady();
 
+    
     devotionalLibrary({
       root,
       lang,
+      api,
+      valid,
 
       get: () => valid()
         ? state.devotionalFavorites || []
         : [],
+
 
       save: async items => {
         if (!valid()) {
