@@ -27,7 +27,8 @@ document.addEventListener('click',async e=>{let b=e.target.closest('button');if(
     await account.reload();
     await account.getIdToken(true);
     await api.waitForPendingWrites(api.db);
-    
+    const ref = api.doc(api.db,'users',account.uid);
+await api.deleteDoc(ref);
 const prayersRef = api.collection(
   api.db,
   'users',
