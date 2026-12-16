@@ -81,12 +81,23 @@ function openPrayerView(view,p){
   const uid=user.uid, session=prayerSession;
   const valid=()=>ownerReady()&&user.uid===uid&&session===prayerSession&&root.isConnected;
   const collection=api.collection(api.db,'users',uid,'prayers');
-  let items=[], busy=false, mounted=false;
+  let items=[], busy=false, mounted=false, displayed=[];
+  let received=false, refreshQueued=false;
+  const signature=list=>JSON.stringify([...list].sort((a,b)=>a.id.localeCompare(b.id)));
+  function refresh(){
+    if(!valid()||!received||busy||root.querySelector('input,textarea'))return;
+    if(!mounted||signature(items)!==signature(displayed))mount();
+  }
+  function queueRefresh(){
+    if(refreshQueued)return;
+    refreshQueued=true;
+    setTimeout(()=>{refreshQueued=false;refresh();},0);
+  }
   function mount(){
     if(!valid())return;
     mounted=true;
     // Capture the displayed list so remote changes cannot be mistaken for local edits.
-    let displayed=structuredClone(items);
+    displayed=structuredClone(items);
     prayerJournal({root,lang:state.lang,get:()=>displayed,close:()=>{prayerOpen=false;render();},save:async next=>{
       if(!valid()||busy||!navigator.onLine)throw Error(p[4]);
       const old=new Map(displayed.map(x=>[x.id,x]));const newer=new Map(next.map(x=>[x.id,x]));
@@ -108,11 +119,16 @@ function openPrayerView(view,p){
         });
         if(!valid())throw Error('Account changed');
         displayed=structuredClone(next);
-      }finally{busy=false;}
+      }finally{busy=false;queueRefresh();}
     }});
   }
-  // Refresh from server when opened; remote updates are shown on reopening.
-  api.getDocsFromServer(collection).then(snap=>{if(!valid())return;items=snap.docs.map(d=>d.data());mount();}).catch(e=>{if(valid())root.textContent=e.message;});
+  const observer=new MutationObserver(queueRefresh);
+  observer.observe(root,{childList:true,subtree:true});
+  const unsubscribe=api.onSnapshot(collection,{includeMetadataChanges:true},snap=>{
+    if(!valid()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+    items=snap.docs.map(d=>d.data());received=true;queueRefresh();
+  },e=>{if(valid()){if(!mounted)root.textContent=e.message;else msg(e.message);}});
+  prayerStop=()=>{unsubscribe();observer.disconnect();};
 }
 document.addEventListener('click',async e=>{
   if(!accountReady||deleting)return;
