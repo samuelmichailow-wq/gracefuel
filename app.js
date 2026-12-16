@@ -1,21 +1,18 @@
 
-import {
-  dashboardText,
-  navigation,
-  dailyCard,
-  dashboard
-} from './dashboard.js';
-
+import {dashboardText,navigation,dailyCard,dashboard} from './dashboard.js';
+import {bibleReader,bibleText,connectBibleAccount,closeBibleOverlays,importPreviousBibleData} from './bible.js';
+import {prayerJournal} from './prayer.js';
 import {training} from './training.js';
 import {firebaseConfig} from './config.js';
 const langs=['de','en','ru','es','fr','pt'];
 const words={de:['Heute','Ernährung','Glaube','Statistik','Einstellungen','Konto','Speichern','Lebensmittel','Ziele','Dankbarkeit','Gebet','Löschen','E-Mail','Passwort','Registrieren','Anmelden','Abmelden','Passwort zurücksetzen','Konto löschen','Name','Menge (g)','Barcode suchen','Favoriten','Andacht'],en:['Today','Nutrition','Faith','Statistics','Settings','Account','Save','Food','Goals','Gratitude','Prayer','Delete','Email','Password','Register','Sign in','Sign out','Reset password','Delete account','Name','Amount (g)','Find barcode','Favorites','Devotional'],ru:['Сегодня','Питание','Вера','Статистика','Настройки','Аккаунт','Сохранить','Продукт','Цели','Благодарность','Молитва','Удалить','Почта','Пароль','Регистрация','Войти','Выйти','Сбросить пароль','Удалить аккаунт','Название','Количество (г)','Поиск штрихкода','Избранное','Размышление'],es:['Hoy','Nutrición','Fe','Estadísticas','Ajustes','Cuenta','Guardar','Alimento','Metas','Gratitud','Oración','Eliminar','Correo','Contraseña','Registro','Entrar','Salir','Restablecer contraseña','Eliminar cuenta','Nombre','Cantidad (g)','Buscar código','Favoritos','Devocional'],fr:['Aujourd’hui','Nutrition','Foi','Statistiques','Réglages','Compte','Enregistrer','Aliment','Objectifs','Gratitude','Prière','Supprimer','Courriel','Mot de passe','Inscription','Connexion','Déconnexion','Réinitialiser','Supprimer le compte','Nom','Quantité (g)','Chercher code-barres','Favoris','Méditation'],pt:['Hoje','Nutrição','Fé','Estatísticas','Configurações','Conta','Salvar','Alimento','Metas','Gratidão','Oração','Excluir','Email','Senha','Cadastro','Entrar','Sair','Redefinir senha','Excluir conta','Nome','Quantidade (g)','Buscar código','Favoritos','Devocional']};
 const faith={de:['Gott gibt uns unser tägliches Brot.','Empfangt Gottes Gaben mit Dankbarkeit.','Dank sei Gott für seine Güte.','Herr, danke für dieses Essen und deine Fürsorge. Amen.','Nimm dir heute Zeit, Gottes Versorgung bewusst wahrzunehmen.'],en:['God gives us our daily bread.','Receive God’s gifts with gratitude.','Give thanks to God for his goodness.','Lord, thank you for this food and your care. Amen.','Take time today to notice God’s provision.'],ru:['Бог даёт нам хлеб насущный.','Принимайте Божьи дары с благодарностью.','Благодарите Бога за Его благость.','Господи, спасибо за эту пищу и заботу. Аминь.','Заметь сегодня Божью заботу.'],es:['Dios nos da el pan de cada día.','Recibe los dones de Dios con gratitud.','Da gracias a Dios por su bondad.','Señor, gracias por esta comida y tu cuidado. Amén.','Reconoce hoy la provisión de Dios.'],fr:['Dieu nous donne notre pain quotidien.','Recevez les dons de Dieu avec gratitude.','Remerciez Dieu pour sa bonté.','Seigneur, merci pour ce repas et tes soins. Amen.','Prends le temps de reconnaître les dons de Dieu.'],pt:['Deus nos dá o pão de cada dia.','Receba os dons de Deus com gratidão.','Agradeça a Deus por sua bondade.','Senhor, obrigado por este alimento e teu cuidado. Amém.','Reconheça hoje o cuidado de Deus.']};
 const metrics=['kcal','protein','carbs','fat','sugar','fiber','water','salt','creatine','weight'];const units=['kcal','g','g','g','g','g','ml','g','g','kg'];const labels={de:['Kalorien','Protein','Kohlenhydrate','Fett','Zucker','Ballaststoffe','Wasser','Salz','Kreatin','Gewicht'],en:['Calories','Protein','Carbs','Fat','Sugar','Fiber','Water','Salt','Creatine','Weight'],ru:['Калории','Белок','Углеводы','Жиры','Сахар','Клетчатка','Вода','Соль','Креатин','Вес'],es:['Calorías','Proteína','Carbohidratos','Grasa','Azúcar','Fibra','Agua','Sal','Creatina','Peso'],fr:['Calories','Protéines','Glucides','Lipides','Sucre','Fibres','Eau','Sel','Créatine','Poids'],pt:['Calorias','Proteína','Carboidratos','Gordura','Açúcar','Fibra','Água','Sal','Creatina','Peso']};
-const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fresh=()=>({lang:'de',goals:{kcal:2000,protein:100,carbs:250,fat:70,water:2000},entries:[],journal:[],favorites:[]});let state=JSON.parse(localStorage.getItem('gf-guest')||'null')||fresh(),page=0,user=null,api=null,deleting=false;const t=i=>words[state.lang][i], day=()=>new Date().toLocaleDateString('sv-SE'), idx=()=>Math.floor(Date.now()/86400000)%3, refs=['Matthew 6:11','1 Timothy 4:4–5','Psalm 107:1'];const msg=s=>$('#status').textContent=s;async function save(){if(deleting)return;localStorage.setItem('gf-'+(user?.uid||'guest'),JSON.stringify(state));if(user&&api&&user.emailVerified){try{await api.setDoc(api.doc(api.db,'users',user.uid),state)}catch(e){msg(e.message)}}}const total=(k,d)=>{let a=state.entries.filter(e=>e.date===d);return k==='weight'?(a.filter(e=>e.values[k]>0).at(-1)?.values[k]||0):a.reduce((s,e)=>s+(e.values[k]||0),0)};const name=k=>labels[state.lang][metrics.indexOf(k)]||k;const unit=k=>units[metrics.indexOf(k)]||'g';function overview(d){return Object.entries(state.goals).map(([k,g])=>`<article>${esc(name(k))}: ${total(k,d).toFixed(1)} / ${g} ${unit(k)}<progress max="${g||1}" value="${total(k,d)}"></progress></article>`).join('')}
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fresh=()=>({lang:'de',goals:{kcal:2000,protein:100,carbs:250,fat:70,water:2000},entries:[],journal:[],favorites:[]});let state=JSON.parse(localStorage.getItem('gf-guest')||'null')||fresh(),page=0,user=null,api=null,deleting=false;const t=i=>words[state.lang][i], day=()=>new Date().toLocaleDateString('sv-SE'), idx=()=>Math.floor(Date.now()/86400000)%3, refs=['Matthew 6:11','1 Timothy 4:4–5','Psalm 107:1'];const msg=s=>$('#status').textContent=s;async function save(){if(deleting||!accountReady)return;localStorage.setItem('gf-'+(user?.uid||'guest'),JSON.stringify(state));if(user&&api&&user.emailVerified){try{await api.setDoc(api.doc(api.db,'users',user.uid),state)}catch(e){msg(e.message)}}}const total=(k,d)=>{let a=state.entries.filter(e=>e.date===d);return k==='weight'?(a.filter(e=>e.values[k]>0).at(-1)?.values[k]||0):a.reduce((s,e)=>s+(e.values[k]||0),0)};const name=k=>labels[state.lang][metrics.indexOf(k)]||k;const unit=k=>units[metrics.indexOf(k)]||'g';function overview(d){return Object.entries(state.goals).map(([k,g])=>`<article>${esc(name(k))}: ${total(k,d).toFixed(1)} / ${g} ${unit(k)}<progress max="${g||1}" value="${total(k,d)}"></progress></article>`).join('')}
+let accountReady=!firebaseConfig, authGeneration=0;
 const tr=training({get:()=>state,save,esc,root:()=>document.querySelector('#training-root')});
 function render(){document.documentElement.lang=state.lang;$('#verse').innerHTML=`<small>${refs[idx()]} · paraphrase</small><p>${faith[state.lang][idx()]}</p>`;$('#nav').innerHTML=[...words[state.lang].slice(0,6),tr.title()].map((s,i)=>`<button data-page="${i}" class="${page===i?'active':''}">${s}</button>`).join('');let v=$('#view');v.innerHTML=`<h2>${page===6?tr.title():t(page)}</h2>`;if(page===6){v.innerHTML+='<div id="training-root"></div>';tr.render();return};if(page===0)v.innerHTML+=overview(day());if(page===1)v.innerHTML+=`<form id="food"><label>${t(19)}<input name="name" required></label><label>${t(20)}<input name="amount" type="number" min="1" value="100" required></label><input id="barcode" placeholder="EAN / UPC"><button type="button" id="lookup">${t(21)}</button><p class="muted">Nutrition per 100 g · water, creatine, weight: absolute</p>${metrics.map(k=>`<label>${name(k)} (${unit(k)})<input name="${k}" type="number" min="0" step="any" value="0"></label>`).join('')}<button>${t(6)}</button></form>`+state.entries.filter(e=>e.date===day()).map(e=>`<article>${esc(e.name)} · ${e.values.kcal||0} kcal <button data-delete="${e.id}">${t(11)}</button></article>`).join('');if(page===2)v.innerHTML+=`<h3>${t(10)}</h3><p>${faith[state.lang][3]}</p><h3>${t(23)}</h3><p>${faith[state.lang][4]}</p><button id="favorite">♡ ${t(22)}</button><p>${state.favorites.map(i=>esc(faith[state.lang][i])).join(' · ')}</p><h3>${t(9)}</h3><form id="journal"><textarea required name="note"></textarea><button>${t(6)}</button></form>`+state.journal.map(j=>`<article>${esc(j.date)} — ${esc(j.note)} <button data-note="${j.id}">${t(11)}</button></article>`).join('');if(page===3)v.innerHTML+=Array.from({length:7},(_,i)=>{let d=new Date();d.setDate(d.getDate()-i);let s=d.toLocaleDateString('sv-SE');return `<h3>${s}</h3>${overview(s)}`}).join('');if(page===4)v.innerHTML+=`<select id="language">${langs.map((l,i)=>`<option value="${l}" ${l===state.lang?'selected':''}>${['Deutsch','English','Русский','Español','Français','Português'][i]}</option>`).join('')}</select><h3>${t(8)}</h3><form id="goals">${metrics.map(k=>`<label>${name(k)} (${unit(k)})<input name="${k}" type="number" min="0" step="any" value="${state.goals[k]||0}"></label>`).join('')}<button>${t(6)}</button></form>`;if(page===5)v.innerHTML+=!api?'<p>Local guest mode · Firebase setup required (README).</p>':user?`<p>${esc(user.email)} · ${user.emailVerified?'✓':'Verify your email, then sign in again.'}</p><button id="logout">${t(16)}</button><button id="deleteAccount">${t(18)}</button>`:`<form id="account"><label>${t(12)}<input name="email" type="email" required></label><label>${t(13)}<input name="password" type="password" minlength="6" required></label><button name="action" value="login">${t(15)}</button><button name="action" value="register">${t(14)}</button><button type="button" id="reset">${t(17)}</button></form>`;}
-document.addEventListener('click',async e=>{let b=e.target.closest('button');if(!b||deleting||b.dataset.tr!==undefined)return;try{if(b.dataset.page!==undefined){page=+b.dataset.page;render()}if(b.dataset.delete){state.entries=state.entries.filter(x=>x.id!==b.dataset.delete);await save();render()}if(b.dataset.note){state.journal=state.journal.filter(x=>x.id!==b.dataset.note);await save();render()}if(b.id==='favorite'){if(!state.favorites.includes(idx()))state.favorites.push(idx());await save();render()}if(b.id==='lookup'){let code=$('#barcode').value.trim();if(!/^\d{8,14}$/.test(code))throw Error('Invalid barcode');let r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+code+'.json');let j=await r.json();if(j.status!==1)throw Error('Product not found');let p=j.product,n=p.nutriments||{},f=$('#food');f.elements.name.value=p.product_name||code;for(let [k,key] of Object.entries({kcal:'energy-kcal',protein:'proteins',carbs:'carbohydrates',fat:'fat',sugar:'sugars',fiber:'fiber',salt:'salt'}))f.elements[k].value=n[key+'_100g']||0;msg('Open Food Facts · check values on packaging.')}if(b.id==='logout')await api.signOut(api.auth);if(b.id==='reset'){await api.sendPasswordResetEmail(api.auth,$('#account').elements.email.value);msg('Email requested.')}if(b.id==='deleteAccount'&&!deleting&&confirm(t(18)+'?')){
+document.addEventListener('click',async e=>{let b=e.target.closest('button');if(!b||deleting||!accountReady||b.dataset.tr!==undefined)return;try{if(b.dataset.page!==undefined){page=+b.dataset.page;render()}if(b.dataset.delete){state.entries=state.entries.filter(x=>x.id!==b.dataset.delete);await save();render()}if(b.dataset.note){state.journal=state.journal.filter(x=>x.id!==b.dataset.note);await save();render()}if(b.id==='favorite'){if(!state.favorites.includes(idx()))state.favorites.push(idx());await save();render()}if(b.id==='lookup'){let code=$('#barcode').value.trim();if(!/^\d{8,14}$/.test(code))throw Error('Invalid barcode');let r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+code+'.json');let j=await r.json();if(j.status!==1)throw Error('Product not found');let p=j.product,n=p.nutriments||{},f=$('#food');f.elements.name.value=p.product_name||code;for(let [k,key] of Object.entries({kcal:'energy-kcal',protein:'proteins',carbs:'carbohydrates',fat:'fat',sugar:'sugars',fiber:'fiber',salt:'salt'}))f.elements[k].value=n[key+'_100g']||0;msg('Open Food Facts · check values on packaging.')}if(b.id==='logout')await api.signOut(api.auth);if(b.id==='reset'){await api.sendPasswordResetEmail(api.auth,$('#account').elements.email.value);msg('Email requested.')}if(b.id==='deleteAccount'&&!deleting&&confirm(t(18)+'?')){
   const account=api.auth.currentUser;
   if(!account) return;
   const pw=prompt(t(13));
@@ -27,41 +24,9 @@ document.addEventListener('click',async e=>{let b=e.target.closest('button');if(
     await account.reload();
     await account.getIdToken(true);
     await api.waitForPendingWrites(api.db);
-    const ref = api.doc(api.db,'users',account.uid);
-await api.deleteDoc(ref);
-const prayersRef = api.collection(
-  api.db,
-  'users',
-  account.uid,
-  'prayers'
-);
-
-while (true) {
-  const snapshot = await api.getDocsFromServer(
-    api.query(prayersRef,api.limit(400))
-  );
-
-  if (snapshot.empty) break;
-
-  const batch = api.writeBatch(api.db);
-
-  snapshot.docs.forEach(prayer => {
-    batch.delete(prayer.ref);
-  });
-
-  await batch.commit();
-}
-
-const prayerCheck = await api.getDocsFromServer(
-  api.query(prayersRef,api.limit(1))
-);
-
-if (!prayerCheck.empty) {
-  throw Error(
-    'Prayer data deletion could not be confirmed.'
-  );
-}
-
+    const prayersRef=api.collection(api.db,'users',account.uid,'prayers');
+    while(true){const snap=await api.getDocsFromServer(api.query(prayersRef,api.limit(400)));if(snap.empty)break;const batch=api.writeBatch(api.db);snap.docs.forEach(d=>batch.delete(d.ref));await batch.commit();}
+    if(!(await api.getDocsFromServer(api.query(prayersRef,api.limit(1)))).empty)throw Error('Prayer deletion not confirmed');
     const ref=api.doc(api.db,'users',account.uid);
     await api.deleteDoc(ref);
     const check=await api.getDocFromServer(ref);
@@ -74,335 +39,101 @@ if (!prayerCheck.empty) {
     msg(state.lang==='de'?'Konto und Cloud-Daten gelöscht.':'Account and cloud data deleted.');
   }finally{deleting=false;b.disabled=false;}
 }}catch(err){msg(err.message)}});
-document.addEventListener('change',async e=>{if(!deleting&&e.target.id==='language'){state.lang=e.target.value;await save();render()}});document.addEventListener('submit',async e=>{e.preventDefault();if(deleting)return;let f=new FormData(e.target);try{if(e.target.id==='food'){let values={};for(let k of metrics)values[k]=+f.get(k)*(['water','creatine','weight'].includes(k)?1:+f.get('amount')/100);state.entries.push({id:crypto.randomUUID(),date:day(),name:f.get('name'),values})}if(e.target.id==='goals')state.goals=Object.fromEntries(metrics.filter(k=>+f.get(k)>0).map(k=>[k,+f.get(k)]));if(e.target.id==='journal')state.journal.push({id:crypto.randomUUID(),date:day(),note:f.get('note')});if(e.target.id==='account'){if(e.submitter.value==='register'){let c=await api.createUserWithEmailAndPassword(api.auth,f.get('email'),f.get('password'));await api.sendEmailVerification(c.user);msg('Verification email sent.')}else await api.signInWithEmailAndPassword(api.auth,f.get('email'),f.get('password'));return}await save();render()}catch(err){msg(err.message)}});
-render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.error);if(firebaseConfig){try{let [a,b,c]=await Promise.all(['app','auth','firestore'].map(x=>import('https://www.gstatic.com/firebasejs/10.14.1/firebase-'+x+'.js')));let app=a.initializeApp(firebaseConfig);api={...b,...c,auth:b.getAuth(app),db:c.getFirestore(app)};b.onAuthStateChanged(api.auth,async u=>{user=u;tr.reset();state=JSON.parse(localStorage.getItem('gf-'+(u?.uid||'guest'))||'null')||fresh();if(u?.emailVerified){try{let snap=await c.getDoc(c.doc(api.db,'users',u.uid));if(snap.exists())state=snap.data()}catch(e){msg(e.message)}}render()});render()}catch(e){msg(e.message)}}
-
-function renderDashboard() {
-  const d = dashboardText[state.lang] || dashboardText.de;
-
-  document.documentElement.lang = state.lang;
-
-  $('#slogan').textContent = d.slogan;
-
-  $('#verse').innerHTML = dailyCard(
-    state.lang,
-    idx(),
-    faith[state.lang][idx()],
-    state.favorites.includes(idx())
-  );
-
-  $('#nav').innerHTML = navigation(state.lang, page);
-
-  $('#nav').setAttribute('aria-label', d.profile + ' / ' + d.today);
-
-  if (page === 0) {
-    $('#view').innerHTML = `<h2>${d.today}</h2>` +
-      dashboard({
-        lang: state.lang,
-        goals: state.goals,
-        total,
-        name,
-        unit,
-        date: day()
-      });
+document.addEventListener('change',async e=>{if(accountReady&&!deleting&&e.target.id==='language'){state.lang=e.target.value;await save();render()}});document.addEventListener('submit',async e=>{e.preventDefault();if(deleting||!accountReady)return;let f=new FormData(e.target);try{if(e.target.id==='food'){let values={};for(let k of metrics)values[k]=+f.get(k)*(['water','creatine','weight'].includes(k)?1:+f.get('amount')/100);state.entries.push({id:crypto.randomUUID(),date:day(),name:f.get('name'),values})}if(e.target.id==='goals')state.goals=Object.fromEntries(metrics.filter(k=>+f.get(k)>0).map(k=>[k,+f.get(k)]));if(e.target.id==='journal')state.journal.push({id:crypto.randomUUID(),date:day(),note:f.get('note')});if(e.target.id==='account'){if(e.submitter.value==='register'){let c=await api.createUserWithEmailAndPassword(api.auth,f.get('email'),f.get('password'));await api.sendEmailVerification(c.user);msg('Verification email sent.')}else await api.signInWithEmailAndPassword(api.auth,f.get('email'),f.get('password'));return}await save();render()}catch(err){msg(err.message)}});
+// Initialization follows the UI definitions below.
+let bibleOpen=false, prayerOpen=false;
+let prayerSession=0, prayerStop=null;
+const prayerTitles={de:['Gebetstagebuch','Meine Gebete öffnen','Bitte melde dich mit bestätigter E-Mail an.','Gebete werden geladen…','Speichern nur mit Internetverbindung.'],en:['Prayer Journal','Open my prayers','Sign in with a verified email.','Loading prayers…','Internet connection required to save.'],ru:['Молитвенный дневник','Мои молитвы','Войдите с подтверждённой почтой.','Загрузка…','Для сохранения нужен интернет.'],es:['Diario de oración','Mis oraciones','Inicia sesión con correo verificado.','Cargando…','Se necesita internet para guardar.'],fr:['Journal de prière','Mes prières','Connectez-vous avec un courriel vérifié.','Chargement…','Connexion internet nécessaire.'],pt:['Diário de oração','Minhas orações','Entre com email verificado.','Carregando…','Internet necessária para salvar.']};
+function stopPrayers(){prayerSession++;if(prayerStop)prayerStop();prayerStop=null;}
+function ownerReady(){return accountReady&&!deleting&&!!user?.emailVerified&&api?.auth.currentUser?.uid===user.uid;}
+function bibleReady(){return accountReady&&!deleting&&(ownerReady()||(!user&&!api?.auth.currentUser));}
+connectBibleAccount({get:()=>bibleReady()?state:null,ready:bibleReady,save:()=>{if(bibleReady())return save();}});
+const baseRender=render;
+render=function(){
+  stopPrayers();closeBibleOverlays();baseRender();
+  const d=dashboardText[state.lang]||dashboardText.de;
+  $('#slogan').textContent=d.slogan;
+  $('#verse').innerHTML=dailyCard(state.lang,idx(),faith[state.lang][idx()],state.favorites.includes(idx()));
+  $('#nav').innerHTML=navigation(state.lang,page);
+  $('#nav').setAttribute('aria-label',d.profile+' / '+d.today);
+  const view=$('#view');
+  if(!accountReady){view.textContent='Loading…';return;}
+  if(page===0)view.innerHTML=`<h2>${d.today}</h2>`+dashboard({lang:state.lang,goals:state.goals,total,name,unit,date:day()});
+  if(page===7)view.innerHTML=`<h2>${d.profile}</h2><div class="profile-menu"><button data-page="3">${t(3)}</button><button data-page="4">${t(4)}</button><button data-page="5">${t(5)}</button></div>`;
+  if(page!==2){bibleOpen=false;prayerOpen=false;}
+  if(page===2){
+    const b=bibleText[state.lang]||bibleText.de;
+    const p=prayerTitles[state.lang]||prayerTitles.de;
+    if(bibleOpen){view.innerHTML=`<button type="button" id="closeBible">← ${d.faith}</button>${bibleReader(state.lang)}`;return;}
+    if(prayerOpen){openPrayerView(view,p);return;}
+    view.insertAdjacentHTML('afterbegin',`<div class="faith-card"><h2>${b.title}</h2><button type="button" id="openBible" class="primary-action">${b.read}</button></div><div class="faith-card"><h2>${p[0]}</h2><button type="button" id="openPrayers" class="primary-action">${p[1]}</button></div>`);
   }
-
-  if (page === 7) {
-    $('#view').innerHTML = `
-      <h2>${d.profile}</h2>
-      <div class="profile-menu">
-        <button data-page="3">${t(3)}</button>
-        <button data-page="4">${t(4)}</button>
-        <button data-page="5">${t(5)}</button>
-      </div>
-    `;
+  if(page===5&&ownerReady()){
+    const texts={de:['Frühere Bibeldaten übernehmen','Möchtest du die bisherigen lokalen Bibeldaten in dein Konto übernehmen?','Bibeldaten übernommen.'],en:['Import previous Bible data','Import previous local Bible data into your account?','Bible data imported.'],ru:['Импорт данных Библии','Перенести прежние данные в аккаунт?','Данные импортированы.'],es:['Importar datos bíblicos','¿Importar los datos anteriores a tu cuenta?','Datos importados.'],fr:['Importer les données bibliques','Importer les anciennes données dans votre compte ?','Données importées.'],pt:['Importar dados bíblicos','Importar os dados anteriores para sua conta?','Dados importados.']};
+    const l=texts[state.lang]||texts.de;const b=document.createElement('button');b.type='button';b.textContent=l[0];b.onclick=()=>{if(ownerReady()&&confirm(l[1]))importPreviousBibleData();};view.append(b);
   }
+};
+function openPrayerView(view,p){
+  view.replaceChildren();const back=document.createElement('button');back.type='button';back.textContent='← '+t(2);back.onclick=()=>{prayerOpen=false;render();};view.append(back);
+  const root=document.createElement('div');view.append(root);
+  if(!ownerReady()){root.textContent=p[2];return;}
+  root.textContent=p[3];
+  const uid=user.uid, session=prayerSession;
+  const valid=()=>ownerReady()&&user.uid===uid&&session===prayerSession&&root.isConnected;
+  const collection=api.collection(api.db,'users',uid,'prayers');
+  let items=[], busy=false, mounted=false;
+  function mount(){
+    if(!valid())return;
+    mounted=true;
+    // Capture the displayed list so remote changes cannot be mistaken for local edits.
+    let displayed=structuredClone(items);
+    prayerJournal({root,lang:state.lang,get:()=>displayed,close:()=>{prayerOpen=false;render();},save:async next=>{
+      if(!valid()||busy||!navigator.onLine)throw Error(p[4]);
+      const old=new Map(displayed.map(x=>[x.id,x]));const newer=new Map(next.map(x=>[x.id,x]));
+      const changes=[];
+      for(const [id,x] of newer)if(JSON.stringify(old.get(id))!==JSON.stringify(x))changes.push([id,x]);
+      for(const id of old.keys())if(!newer.has(id))changes.push([id,null]);
+      if(!changes.length)return;
+      busy=true;
+      try{
+        await api.runTransaction(api.db,async tx=>{
+          if(!valid())throw Error('Account changed');
+          const reads=await Promise.all(changes.map(([id])=>tx.get(api.doc(collection,id))));
+          for(let i=0;i<changes.length;i++){
+            const [id,x]=changes[i], before=old.get(id), remote=reads[i];
+            if(Boolean(before)!==remote.exists()||(before&&Object.keys(before).some(k=>before[k]!==remote.data()[k])))throw Error('Prayer changed on another device. Reopen journal.');
+            if(!valid())throw Error('Account changed');
+            if(x)tx.set(remote.ref,x);else tx.delete(remote.ref);
+          }
+        });
+        if(!valid())throw Error('Account changed');
+        displayed=structuredClone(next);
+      }finally{busy=false;}
+    }});
+  }
+  // Refresh from server when opened; remote updates are shown on reopening.
+  api.getDocsFromServer(collection).then(snap=>{if(!valid())return;items=snap.docs.map(d=>d.data());mount();}).catch(e=>{if(valid())root.textContent=e.message;});
 }
-
-const originalRender = render;
-
-render = function () {
-  originalRender();
-  renderDashboard();
-};
-
-document.addEventListener('click', async e => {
-  if (!e.target.closest('#shareVerse')) return;
-
-  const d = dashboardText[state.lang];
-  const text = faith[state.lang][idx()] +
-    '\n' + d.refs[idx()] +
-    ' · ' + d.paraphrase +
-    '\n\ngracefuel.';
-
-  try {
-    if (navigator.share) {
-      await navigator.share({ text });
-    } else {
-      await navigator.clipboard.writeText(text);
-      msg('✓');
-    }
-  } catch (error) {
-    if (error.name !== 'AbortError') {
-      console.error(error);
-    }
+document.addEventListener('click',async e=>{
+  if(!accountReady||deleting)return;
+  if(e.target.closest('#openBible')){bibleOpen=true;prayerOpen=false;render();}
+  if(e.target.closest('#closeBible')){bibleOpen=false;render();}
+  if(e.target.closest('#openPrayers')){prayerOpen=true;bibleOpen=false;render();}
+  if(e.target.closest('#shareVerse')){
+    const d=dashboardText[state.lang];const text=faith[state.lang][idx()]+'\n'+d.refs[idx()]+' · '+d.paraphrase+'\n\ngracefuel.';
+    try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);msg('✓');}}catch(e){if(e.name!=='AbortError')console.error(e);}
   }
 });
-
 render();
-
-import { bibleReader, bibleText } from './bible.js';
-
-const renderBeforeBible = render;
-let bibleOpen = false;
-
-render = function () {
-  renderBeforeBible();
-
-  if (page !== 2) {
-    bibleOpen = false;
-    return;
-  }
-
-  const b = bibleText[state.lang] || bibleText.de;
-  const d = dashboardText[state.lang] || dashboardText.de;
-
-  if (bibleOpen) {
-    $('#view').innerHTML = `
-      <button type="button" id="closeBible">
-        ← ${d.faith}
-      </button>
-      ${bibleReader(state.lang)}
-    `;
-    return;
-  }
-
-  $('#view').insertAdjacentHTML('afterbegin', `
-    <div class="faith-card">
-      <h2>${b.title}</h2>
-      <button type="button"
-        id="openBible"
-        class="primary-action">
-        ${b.read}
-      </button>
-    </div>
-  `);
-};
-
-document.addEventListener('click', e => {
-  if (e.target.closest('#openBible')) {
-    bibleOpen = true;
-    render();
-  }
-
-  if (e.target.closest('#closeBible')) {
-    bibleOpen = false;
-    render();
-  }
-});
-
-render();
-
-import {
-  connectBibleAccount,
-  closeBibleOverlays,
-  importPreviousBibleData
-} from './bible.js';
-
-connectBibleAccount({
-  get: () => state,
-
-  ready: () =>
-    !deleting &&
-    (!user || user.emailVerified),
-
-  save: () => save()
-});
-
-const bibleImportLabels = {
-  de: [
-    'Frühere Bibeldaten übernehmen',
-    'Möchtest du die bisherigen lokalen Bibeldaten in dein Konto übernehmen?',
-    'Bibeldaten übernommen.'
-  ],
-  en: [
-    'Import previous Bible data',
-    'Import previous local Bible data into your account?',
-    'Bible data imported.'
-  ],
-  ru: [
-    'Импорт данных Библии',
-    'Перенести прежние данные в аккаунт?',
-    'Данные импортированы.'
-  ],
-  es: [
-    'Importar datos bíblicos',
-    '¿Importar los datos anteriores a tu cuenta?',
-    'Datos importados.'
-  ],
-  fr: [
-    'Importer les données bibliques',
-    'Importer les anciennes données dans votre compte ?',
-    'Données importées.'
-  ],
-  pt: [
-    'Importar dados bíblicos',
-    'Importar os dados anteriores para sua conta?',
-    'Dados importados.'
-  ]
-};
-
-const renderBeforeBibleSync = render;
-
-render = function () {
-  closeBibleOverlays();
-
-  renderBeforeBibleSync();
-
-  if (page !== 5 || !user?.emailVerified) return;
-
-  const labels =
-    bibleImportLabels[state.lang] ||
-    bibleImportLabels.de;
-
-  const button = document.createElement('button');
-
-  button.type = 'button';
-  button.textContent = labels[0];
-  button.style.marginTop = '16px';
-
-  button.onclick = () => {
-    if (deleting || !user?.emailVerified) return;
-
-    if (!confirm(labels[1])) return;
-
-    importPreviousBibleData();
-  };
-
-  $('#view').appendChild(button);
-};
-
-render();
-
-const bibleAccountGuard = () => {
-  if (deleting) return false;
-
-  if (!api) return true;
-
-  const active = api.auth.currentUser;
-
-  if (!active && !user) return true;
-
-  return Boolean(
-    active &&
-    user &&
-    active.uid === user.uid &&
-    active.emailVerified
-  );
-};
-
-connectBibleAccount({
-  get: () => bibleAccountGuard() ? state : null,
-
-  ready: bibleAccountGuard,
-
-  save: () => {
-    if (bibleAccountGuard()) return save();
-  }
-});
-
-if (api) {
-  api.onAuthStateChanged(api.auth, () => {
-    closeBibleOverlays();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.error);
+if(firebaseConfig){try{
+  const [a,b,c]=await Promise.all(['app','auth','firestore'].map(x=>import('https://www.gstatic.com/firebasejs/10.14.1/firebase-'+x+'.js')));
+  const app=a.initializeApp(firebaseConfig);api={...b,...c,auth:b.getAuth(app),db:c.getFirestore(app)};
+  b.onAuthStateChanged(api.auth,async u=>{
+    const generation=++authGeneration;accountReady=false;stopPrayers();closeBibleOverlays();bibleOpen=false;prayerOpen=false;user=u;state=fresh();tr.reset();render();
+    let next=JSON.parse(localStorage.getItem('gf-'+(u?.uid||'guest'))||'null')||fresh();
+    if(u?.emailVerified){try{const snap=await c.getDoc(c.doc(api.db,'users',u.uid));if(snap.exists())next=snap.data();}catch(e){msg(e.message);}}
+    if(generation!==authGeneration||api.auth.currentUser?.uid!==u?.uid)return;
+    state=next;accountReady=true;render();
   });
-}
-
-render();
-import { prayerJournal } from './prayer.js';
-
-const prayerTitles = {
-  de: ['Gebetstagebuch','Meine Gebete öffnen'],
-  en: ['Prayer Journal','Open my prayers'],
-  ru: ['Молитвенный дневник','Мои молитвы'],
-  es: ['Diario de oración','Mis oraciones'],
-  fr: ['Journal de prière','Mes prières'],
-  pt: ['Diário de oração','Minhas orações']
-};
-
-let prayerOpen = false;
-let prayerPreview = [];
-
-const renderBeforePrayer = render;
-
-render = function () {
-  renderBeforePrayer();
-
-  if (page !== 2) {
-    prayerOpen = false;
-    prayerPreview = [];
-    return;
-  }
-
-  const view = document.getElementById('view');
-  const lang = state.lang || 'de';
-  const t = prayerTitles[lang] || prayerTitles.de;
-
-  if (prayerOpen) {
-    prayerJournal({
-      root:view,
-      lang:lang,
-
-      get:() => prayerPreview,
-
-      save:async items => {
-        prayerPreview = items;
-      },
-
-      close:() => {
-        prayerOpen = false;
-        render();
-      }
-    });
-
-    return;
-  }
-
-  if (bibleOpen) return;
-
-  const card = document.createElement('div');
-  card.className = 'faith-card';
-
-  const title = document.createElement('h2');
-  title.textContent = t[0];
-
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'primary-action';
-  button.textContent = t[1];
-
-  button.onclick = () => {
-    prayerOpen = true;
-    render();
-  };
-
-  card.append(title,button);
-
-  const bibleCard = view.querySelector('.faith-card');
-
-  if (bibleCard) {
-    bibleCard.after(card);
-  } else {
-    view.prepend(card);
-  }
-};
-
-if (api) {
-  api.onAuthStateChanged(api.auth,() => {
-    prayerOpen = false;
-    prayerPreview = [];
-    render();
-  });
-}
-
-render();
-
+}catch(e){accountReady=true;msg(e.message);render();}}
