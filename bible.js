@@ -1706,3 +1706,206 @@ bibleNamesObserver.observe(document.body, {
 
 translateBibleNames();
 
+openBibleSearch = function () {
+  closeBibleOverlays();
+
+  const language = activeBible;
+  const t = bibleSearchLabels[language];
+
+  const overlay = document.createElement('div');
+  overlay.id = 'bible-search-overlay';
+
+  overlay.style.cssText = `
+    position:fixed;
+    inset:0;
+    z-index:10001;
+    background:#101010;
+    color:#f5f0e6;
+    padding:24px;
+    padding-top:max(24px,env(safe-area-inset-top));
+    overflow-y:auto;
+    box-sizing:border-box;
+  `;
+
+  overlay.appendChild(personalBibleButton(
+    '← ' + t[4],
+    () => overlay.remove()
+  ));
+
+  const heading = document.createElement('h1');
+  heading.textContent = t[0];
+  heading.style.color = '#c9a76a';
+
+  const input = document.createElement('input');
+  input.type = 'search';
+  input.placeholder = t[1];
+
+  input.style.cssText = `
+    width:100%;
+    padding:16px;
+    font-size:16px;
+    background:#202020;
+    color:#f5f0e6;
+    border:1px solid #665437;
+    border-radius:12px;
+    box-sizing:border-box;
+  `;
+
+  const translation = document.createElement('p');
+  translation.textContent = bibleVersions[language].name;
+  translation.style.color = '#c9a76a';
+
+  const results = document.createElement('div');
+
+  let searchVersion = 0;
+
+  async function search() {
+    const version = ++searchVersion;
+    const query = normalizeBibleSearch(input.value);
+
+    results.replaceChildren();
+
+    if (!query) return;
+
+    let bible;
+
+    try {
+      bible = await loadGermanBible();
+    } catch {
+      results.textContent = t[3];
+      return;
+    }
+
+    if (
+      version !== searchVersion ||
+      !overlay.isConnected ||
+      activeBible !== language
+    ) return;
+
+    const matches = [];
+
+    for (const [book] of bibleBooks) {
+      const name = localBibleName(book);
+
+      for (const [chapter, verses] of
+        Object.entries(bible[book] || {})) {
+
+        for (const [number, text] of verses) {
+          const reference =
+            name + ' ' + chapter + ':' + number;
+
+          if (
+            normalizeBibleSearch(reference) === query ||
+            normalizeBibleSearch(text).includes(query)
+          ) {
+            matches.push({
+              book, chapter, number, text, reference
+            });
+          }
+        }
+      }
+    }
+
+    if (!matches.length) {
+      results.textContent = t[3];
+      return;
+    }
+
+    const count = document.createElement('p');
+    count.textContent = matches.length + ' ' + t[5];
+    results.appendChild(count);
+
+    let shown = 0;
+
+    function showMore() {
+      results.querySelector('#bible-more-results')?.remove();
+
+      const batch = matches.slice(shown, shown + 50);
+
+      for (const match of batch) {
+        const card = document.createElement('div');
+
+        card.style.cssText = `
+          background:#1b1b1b;
+          border:1px solid #51432d;
+          border-radius:14px;
+          padding:16px;
+          margin:12px 0;
+          cursor:pointer;
+        `;
+
+        const title = document.createElement('h3');
+        title.textContent = match.reference;
+        title.style.color = '#c9a76a';
+
+        const text = document.createElement('p');
+        text.textContent = match.text;
+        text.style.lineHeight = '1.7';
+
+        card.append(title,text);
+
+        card.onclick = async () => {
+          if (activeBible !== language) return;
+
+          overlay.remove();
+
+          await goToBibleChapter(
+            match.book,
+            match.chapter
+          );
+
+          for (const p of document.querySelectorAll(
+            '#bible-content p'
+          )) {
+            if (
+              p.querySelector('sup')?.textContent ===
+              String(match.number)
+            ) {
+              p.scrollIntoView({
+                behavior:'smooth',
+                block:'center'
+              });
+              break;
+            }
+          }
+        };
+
+        results.appendChild(card);
+      }
+
+      shown += batch.length;
+
+      if (shown < matches.length) {
+        const more = personalBibleButton(
+          shown + '/' + matches.length + ' ↓',
+          showMore
+        );
+
+        more.id = 'bible-more-results';
+        results.appendChild(more);
+      }
+    }
+
+    showMore();
+  }
+
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') search();
+  });
+
+  overlay.append(
+    heading,
+    input,
+    personalBibleButton(t[2], search),
+    translation,
+    results
+  );
+
+  document.body.appendChild(overlay);
+};
+
+document.getElementById('bible-search-button')
+  ?.remove();
+
+installBibleSearch();
+
