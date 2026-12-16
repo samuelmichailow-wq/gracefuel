@@ -1359,3 +1359,96 @@ readingObserver.observe(document.body,{
 
 installReadingNavigation();
 
+let bibleAccount = null;
+
+export function connectBibleAccount(connection) {
+  bibleAccount = connection;
+}
+
+readVerseData = function () {
+  if (!bibleAccount) return {};
+
+  return JSON.parse(JSON.stringify(
+    bibleAccount.get()?.bibleAnnotations || {}
+  ));
+};
+
+saveVerseData = function (data) {
+  if (!bibleAccount?.ready()) return;
+
+  const current = bibleAccount.get();
+
+  current.bibleAnnotations =
+    JSON.parse(JSON.stringify(data));
+
+  bibleAccount.save();
+};
+
+getReadingPosition = function () {
+  return bibleAccount?.get()?.biblePosition || null;
+};
+
+saveReadingPosition = function () {
+  if (!bibleAccount?.ready()) return;
+
+  const book = document.getElementById('bible-book');
+  const chapter = document.getElementById('bible-chapter');
+
+  if (!book || !chapter) return;
+
+  const current = bibleAccount.get();
+
+  const position = {
+    book: book.value,
+    chapter: chapter.value
+  };
+
+  if (
+    current.biblePosition?.book === position.book &&
+    current.biblePosition?.chapter === position.chapter
+  ) return;
+
+  current.biblePosition = position;
+
+  bibleAccount.save();
+};
+
+export function closeBibleOverlays() {
+  [
+    'verse-menu',
+    'personal-bible-overlay',
+    'bible-search-overlay'
+  ].forEach(id => {
+    document.getElementById(id)?.remove();
+  });
+}
+
+export function importPreviousBibleData() {
+  if (!bibleAccount?.ready()) return;
+
+  const oldData = JSON.parse(
+    localStorage.getItem('gf-bible-personal-guest')
+    || '{}'
+  );
+
+  const oldPosition = JSON.parse(
+    localStorage.getItem(
+      'gf-bible-personal-guest-position'
+    ) || 'null'
+  );
+
+  const current = bibleAccount.get();
+
+  current.bibleAnnotations = {
+    ...oldData,
+    ...(current.bibleAnnotations || {})
+  };
+
+  if (!current.biblePosition && oldPosition) {
+    current.biblePosition = oldPosition;
+  }
+
+  bibleAccount.save();
+  decorateVerses();
+}
+
