@@ -12,6 +12,8 @@ const files = [
   './bible.js',
   './prayer.js',
   './devotional.js',
+  './devotional-content.js',
+'./devotional-sources.js',
   './bible-de.json',
   './bible-en.json',
   './bible-ru.json',
