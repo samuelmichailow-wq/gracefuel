@@ -4,6 +4,12 @@ import {
   adminLanguageReview
 } from './admin-language-review.js';
 
+import {
+  canPublish,
+  publishLanguage,
+  getPublishedLanguages
+} from './admin-publish.js';
+
 export const translationLanguages = {
   de: 'Deutsch',
   en: 'Englisch',
@@ -34,12 +40,8 @@ function button(text) {
   return node;
 }
 
-export function adminTranslations({
-  root,
-  api,
-  valid,
-  item,
-  close
+export async function adminTranslations({
+  root, api, valid, item, close
 }) {
   if (!valid()) return;
 
@@ -52,7 +54,8 @@ export function adminTranslations({
     valid() && active && root.isConnected;
 
   const heading = element(
-    'h2', 'Übersetzungen verwalten'
+    'h2',
+    'Übersetzungen und Veröffentlichung'
   );
 
   const title = element(
@@ -73,6 +76,36 @@ export function adminTranslations({
     active = false;
     close();
   };
+
+  const feedback = element(
+    'p', 'Veröffentlichungen werden geladen…'
+  );
+
+  root.append(
+    back, heading, title, author, feedback
+  );
+
+  let publishedLanguages;
+
+  try {
+    publishedLanguages =
+      await getPublishedLanguages({
+        api, valid: ready, item
+      });
+
+    if (!ready()) return;
+
+    feedback.textContent = '';
+
+  } catch (error) {
+    if (ready()) {
+      feedback.textContent =
+        'Veröffentlichungen konnten nicht geladen werden: ' +
+        error.message;
+    }
+
+    return;
+  }
 
   const available = Object.keys(
     translationLanguages
@@ -97,32 +130,88 @@ export function adminTranslations({
   summary.append(
     element(
       'p',
-      'Vorhandene Sprachfassungen: ' +
-      available + ' / 6'
+      'Sprachfassungen: ' + available + ' / 6'
     ),
     element(
       'p',
-      'Geprüfte Sprachfassungen: ' +
-      approved + ' / 6'
+      'Geprüft: ' + approved + ' / 6'
+    ),
+    element(
+      'p',
+      'Veröffentlicht: ' +
+      publishedLanguages.length + ' / 6'
     )
   );
 
   const list = element('div');
 
-  root.append(
-    back,
-    heading,
-    title,
-    author,
-    summary,
-    list
-  );
+  root.append(summary, list);
 
   const canReview =
     item.rights?.approved === true &&
     item.rights?.commercialUse === true &&
     item.theology?.approved === true &&
-    item.status !== 'disabled';
+    item.status !== 'disabled' &&
+    item.published !== true;
+
+  async function changePublication(
+    lang, shouldPublish, status
+  ) {
+    if (!ready() || busy) return;
+
+    const question = shouldPublish
+      ? translationLanguages[lang] +
+        ' zur Veröffentlichung freigeben?'
+      : translationLanguages[lang] +
+        ' zurückziehen?';
+
+    if (!confirm(question)) return;
+
+    busy = true;
+
+    const controls = [
+      ...root.querySelectorAll('button')
+    ];
+
+    const previous = controls.map(
+      control => control.disabled
+    );
+
+    controls.forEach(
+      control => control.disabled = true
+    );
+
+    status.textContent =
+      'Änderung wird gespeichert…';
+
+    try {
+      await publishLanguage({
+        api,
+        valid: ready,
+        item,
+        lang,
+        publish: shouldPublish
+      });
+
+      if (ready()) {
+        active = false;
+        close();
+      }
+
+    } catch (error) {
+      if (ready()) {
+        status.textContent = error.message;
+      }
+    } finally {
+      busy = false;
+
+      controls.forEach(
+        (control, index) => {
+          control.disabled = previous[index];
+        }
+      );
+    }
+  }
 
   for (const [lang, name] of
     Object.entries(translationLanguages)) {
@@ -144,6 +233,9 @@ export function adminTranslations({
       translation.approved === true &&
       translation.rightsApproved === true &&
       translation.commercialUse === true;
+
+    const isPublished =
+      publishedLanguages.includes(lang);
 
     const languageTitle = element(
       'h3', flags[lang] + ' ' + name
@@ -167,17 +259,30 @@ export function adminTranslations({
 
     approval.style.color = '#c9a76a';
 
+    const publication = element(
+      'p',
+      isPublished
+        ? '✓ Veröffentlicht'
+        : canPublish(item, lang)
+          ? 'Bereit zur Veröffentlichung'
+          : 'Nicht veröffentlicht'
+    );
+
+    publication.style.color = isPublished
+      ? '#8fbd94'
+      : '#c9a76a';
+
     card.append(
       languageTitle,
       status,
-      approval
+      approval,
+      publication
     );
 
     if (exists) {
       card.append(
         element(
-          'p',
-          translation.title || ''
+          'p', translation.title || ''
         )
       );
     }
@@ -207,7 +312,6 @@ export function adminTranslations({
       );
 
       review.style.color = '#c9a76a';
-
       review.disabled = !canReview;
 
       review.onclick = () => {
@@ -220,11 +324,7 @@ export function adminTranslations({
         active = false;
 
         adminLanguageReview({
-          root,
-          api,
-          valid,
-          item,
-          lang,
+          root, api, valid, item, lang,
           close
         });
       };
@@ -236,7 +336,9 @@ export function adminTranslations({
           'p',
           item.status === 'disabled'
             ? 'Andacht ist deaktiviert.'
-            : 'Zuerst Quellenprüfung und theologische Prüfung abschließen.'
+            : item.published === true
+              ? 'Vor einer erneuten Prüfung alle Veröffentlichungen zurückziehen.'
+              : 'Zuerst Quellenprüfung und theologische Prüfung abschließen.'
         );
 
         warning.style.color = '#c9a76a';
@@ -245,6 +347,35 @@ export function adminTranslations({
       }
     }
 
+    const publish = button(
+      isPublished
+        ? 'Veröffentlichung zurückziehen'
+        : 'Veröffentlichen'
+    );
+
+    publish.className = 'primary-action';
+
+    publish.disabled =
+      !isPublished &&
+      !canPublish(item, lang);
+
+    if (isPublished) {
+      publish.style.color = '#e47777';
+    }
+
+    const result = element('p');
+
+    publish.onclick = () => {
+      if (publish.disabled) return;
+
+      changePublication(
+        lang,
+        !isPublished,
+        result
+      );
+    };
+
+    card.append(publish, result);
     list.append(card);
   }
 
@@ -314,7 +445,7 @@ export function adminTranslations({
 
     const warning = element(
       'p',
-      'Änderungen setzen die Freigabe dieser Sprachfassung zurück. Die Andacht bleibt unveröffentlicht.'
+      'Beim Speichern werden alle Veröffentlichungen dieser Andacht zurückgezogen. Die bearbeitete Sprache muss erneut geprüft werden.'
     );
 
     warning.style.color = '#c9a76a';
@@ -335,11 +466,7 @@ export function adminTranslations({
     cancel.onclick = () => {
       if (editorReady() && !busy) {
         adminTranslations({
-          root,
-          api,
-          valid,
-          item,
-          close
+          root, api, valid, item, close
         });
       }
     };
@@ -367,6 +494,10 @@ export function adminTranslations({
             'Internetverbindung erforderlich.';
           return;
         }
+
+        if (!confirm(
+          'Übersetzung speichern und bisherige Veröffentlichungen zurückziehen?'
+        )) return;
 
         busy = true;
         save.disabled = true;
@@ -407,9 +538,7 @@ export function adminTranslations({
           }
 
           const ref = api.doc(
-            api.db,
-            'devotionals',
-            item.id
+            api.db, 'devotionals', item.id
           );
 
           await api.runTransaction(
@@ -486,6 +615,18 @@ export function adminTranslations({
                 );
               }
 
+              for (const language of
+                Object.keys(translationLanguages)) {
+
+                tx.delete(
+                  api.doc(
+                    api.db,
+                    'publicDevotionals',
+                    item.id + '_' + language
+                  )
+                );
+              }
+
               tx.update(ref, {
                 translations,
                 published: false,
@@ -515,3 +656,4 @@ export function adminTranslations({
     );
   }
 }
+
