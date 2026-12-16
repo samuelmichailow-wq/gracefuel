@@ -173,3 +173,78 @@ import {
   closeBibleOverlays,
   importPreviousBibleData
 } from './bible.js';
+
+connectBibleAccount({
+  get: () => state,
+
+  ready: () =>
+    !deleting &&
+    (!user || user.emailVerified),
+
+  save: () => save()
+});
+
+const bibleImportLabels = {
+  de: [
+    'Frühere Bibeldaten übernehmen',
+    'Möchtest du die bisherigen lokalen Bibeldaten in dein Konto übernehmen?',
+    'Bibeldaten übernommen.'
+  ],
+  en: [
+    'Import previous Bible data',
+    'Import previous local Bible data into your account?',
+    'Bible data imported.'
+  ],
+  ru: [
+    'Импорт данных Библии',
+    'Перенести прежние данные в аккаунт?',
+    'Данные импортированы.'
+  ],
+  es: [
+    'Importar datos bíblicos',
+    '¿Importar los datos anteriores a tu cuenta?',
+    'Datos importados.'
+  ],
+  fr: [
+    'Importer les données bibliques',
+    'Importer les anciennes données dans votre compte ?',
+    'Données importées.'
+  ],
+  pt: [
+    'Importar dados bíblicos',
+    'Importar os dados anteriores para sua conta?',
+    'Dados importados.'
+  ]
+};
+
+const renderBeforeBibleSync = render;
+
+render = function () {
+  closeBibleOverlays();
+
+  renderBeforeBibleSync();
+
+  if (page !== 5 || !user?.emailVerified) return;
+
+  const labels =
+    bibleImportLabels[state.lang] ||
+    bibleImportLabels.de;
+
+  const button = document.createElement('button');
+
+  button.type = 'button';
+  button.textContent = labels[0];
+  button.style.marginTop = '16px';
+
+  button.onclick = () => {
+    if (deleting || !user?.emailVerified) return;
+
+    if (!confirm(labels[1])) return;
+
+    importPreviousBibleData();
+  };
+
+  $('#view').appendChild(button);
+};
+
+render();
