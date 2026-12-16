@@ -115,3 +115,55 @@ document.addEventListener('click', async e => {
 });
 
 render();
+
+import { bibleReader, bibleText } from './bible.js';
+
+const renderBeforeBible = render;
+let bibleOpen = false;
+
+render = function () {
+  renderBeforeBible();
+
+  if (page !== 2) {
+    bibleOpen = false;
+    return;
+  }
+
+  const b = bibleText[state.lang] || bibleText.de;
+  const d = dashboardText[state.lang] || dashboardText.de;
+
+  if (bibleOpen) {
+    $('#view').innerHTML = `
+      <button type="button" id="closeBible">
+        ← ${d.faith}
+      </button>
+      ${bibleReader(state.lang)}
+    `;
+    return;
+  }
+
+  $('#view').insertAdjacentHTML('afterbegin', `
+    <div class="faith-card">
+      <h2>${b.title}</h2>
+      <button type="button"
+        id="openBible"
+        class="primary-action">
+        ${b.read}
+      </button>
+    </div>
+  `);
+};
+
+document.addEventListener('click', e => {
+  if (e.target.closest('#openBible')) {
+    bibleOpen = true;
+    render();
+  }
+
+  if (e.target.closest('#closeBible')) {
+    bibleOpen = false;
+    render();
+  }
+});
+
+render();
