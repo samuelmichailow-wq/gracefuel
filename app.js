@@ -516,5 +516,279 @@ adminObserver.observe(
 );
 
 render();
+import { nutrition } from './nutrition.js';
+import { closeBarcodeScanner } from './barcode.js';
+
+// GraceFuel Version 72 - Nutrition integration
+
+let nutritionSession = 0;
+let nutritionStop = null;
+let nutritionWriting = false;
+
+const renderBeforeNutrition = render;
+
+const nutritionExtraLabels = {
+  de: ['Wasser, Kreatin und Gewicht', 'Wasser (ml)', 'Kreatin (g)', 'Gewicht (kg)', 'Speichern'],
+  en: ['Water, creatine and weight', 'Water (ml)', 'Creatine (g)', 'Weight (kg)', 'Save'],
+  ru: ['Вода, креатин и вес', 'Вода (мл)', 'Креатин (г)', 'Вес (кг)', 'Сохранить'],
+  es: ['Agua, creatina y peso', 'Agua (ml)', 'Creatina (g)', 'Peso (kg)', 'Guardar'],
+  fr: ['Eau, créatine et poids', 'Eau (ml)', 'Créatine (g)', 'Poids (kg)', 'Enregistrer'],
+  pt: ['Água, creatina e peso', 'Água (ml)', 'Creatina (g)', 'Peso (kg)', 'Salvar']
+};
+
+function stopNutrition() {
+  nutritionSession++;
+
+  if (nutritionStop) {
+    nutritionStop();
+    nutritionStop = null;
+  }
+
+  closeBarcodeScanner();
+}
+
+render = function () {
+  stopNutrition();
+
+  renderBeforeNutrition();
+
+  if (
+    page !== 1 ||
+    !accountReady ||
+    deleting
+  ) return;
+
+  const view = document.getElementById('view');
+
+  const generation = authGeneration;
+  const session = nutritionSession;
+  const uid = user?.uid || null;
+  const lang = state.lang || 'de';
+
+  const l =
+    nutritionExtraLabels[lang] ||
+    nutritionExtraLabels.de;
+
+  view.replaceChildren();
+
+  const root = document.createElement('div');
+
+  root.id = 'nutrition-root';
+
+  view.append(root);
+
+  const valid = () =>
+    root.isConnected &&
+    page === 1 &&
+    accountReady &&
+    !deleting &&
+    generation === authGeneration &&
+    session === nutritionSession &&
+    uid === (user?.uid || null) &&
+    bibleReady();
+
+  async function changeEntries(change) {
+    if (!valid()) {
+      throw Error('Account unavailable');
+    }
+
+    if (nutritionWriting) {
+      throw Error('Please wait');
+    }
+
+    nutritionWriting = true;
+
+    try {
+      let next;
+
+      if (uid) {
+        if (!ownerReady() || !navigator.onLine) {
+          throw Error('Verified account and internet required');
+        }
+
+        const ref = api.doc(
+          api.db,
+          'users',
+          uid
+        );
+
+        await api.runTransaction(
+          api.db,
+          async tx => {
+            if (!valid()) {
+              throw Error('Account changed');
+            }
+
+            const snapshot = await tx.get(ref);
+
+            if (!valid()) {
+              throw Error('Account changed');
+            }
+
+            const remote = snapshot.exists()
+              ? snapshot.data()
+              : state;
+
+            const entries =
+              Array.isArray(remote.entries)
+                ? remote.entries
+                : [];
+
+            next = change(entries);
+
+            tx.set(
+              ref,
+              { entries: next },
+              { merge: true }
+            );
+          }
+        );
+
+      } else {
+        next = change(state.entries || []);
+      }
+
+      if (
+        generation !== authGeneration ||
+        uid !== (user?.uid || null) ||
+        deleting
+      ) {
+        throw Error('Account changed');
+      }
+
+      state.entries = next;
+
+      localStorage.setItem(
+        'gf-' + (uid || 'guest'),
+        JSON.stringify(state)
+      );
+
+    } finally {
+      nutritionWriting = false;
+    }
+  }
+
+  nutritionStop = nutrition({
+    root,
+    lang,
+    valid,
+
+    get: () => valid()
+      ? state.entries || []
+      : [],
+
+    add: async entry => {
+      await changeEntries(entries => {
+        if (entries.some(x => x.id === entry.id)) {
+          return entries;
+        }
+
+        return [...entries, entry];
+      });
+    },
+
+    remove: async id => {
+      await changeEntries(entries =>
+        entries.filter(x => x.id !== id)
+      );
+    }
+  });
+
+  // Preserve water, creatine and weight tracking.
+
+  const extra = document.createElement('div');
+
+  extra.className = 'faith-card';
+
+  const heading = document.createElement('h3');
+  heading.textContent = l[0];
+
+  extra.append(heading);
+
+  const fields = {};
+
+  ['water', 'creatine', 'weight']
+    .forEach((key, index) => {
+      const label =
+        document.createElement('label');
+
+      label.textContent = l[index + 1];
+
+      const field =
+        document.createElement('input');
+
+      field.type = 'number';
+      field.min = '0';
+      field.step = 'any';
+      field.placeholder = '0';
+
+      fields[key] = field;
+
+      label.append(field);
+      extra.append(label);
+    });
+
+  const saveButton =
+    document.createElement('button');
+
+  saveButton.type = 'button';
+  saveButton.className = 'primary-action';
+  saveButton.textContent = l[4];
+
+  saveButton.onclick = async () => {
+    if (!valid() || nutritionWriting) return;
+
+    const values = {};
+
+    for (const [key, field] of Object.entries(fields)) {
+      if (field.value.trim() === '') continue;
+
+      const value = Number(field.value);
+
+      if (!Number.isFinite(value) || value <= 0) {
+        field.focus();
+        return;
+      }
+
+      values[key] = value;
+    }
+
+    if (!Object.keys(values).length) return;
+
+    saveButton.disabled = true;
+
+    try {
+      const entries =
+        Object.entries(values).map(([key, value]) => ({
+          id: crypto.randomUUID(),
+          date: day(),
+          name: name(key),
+          values: {
+            [key]: value
+          },
+          source: 'manual'
+        }));
+
+      await changeEntries(current => [
+        ...current,
+        ...entries
+      ]);
+
+      if (valid()) render();
+
+    } catch (error) {
+      if (valid()) msg(error.message);
+
+    } finally {
+      saveButton.disabled = false;
+    }
+  };
+
+  extra.append(saveButton);
+  view.append(extra);
+};
+
+render();
+
 
 
