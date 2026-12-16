@@ -1135,3 +1135,227 @@ bibleSearchObserver.observe(document.body,{
 
 installBibleSearch();
 
+const readingLabels = {
+  de: ['Vorheriges Kapitel','Nächstes Kapitel','Zuletzt gelesen','Weiterlesen'],
+  en: ['Previous chapter','Next chapter','Last read','Continue reading'],
+  ru: ['Предыдущая глава','Следующая глава','Последнее чтение','Продолжить чтение'],
+  es: ['Capítulo anterior','Capítulo siguiente','Última lectura','Continuar leyendo'],
+  fr: ['Chapitre précédent','Chapitre suivant','Dernière lecture','Continuer la lecture'],
+  pt: ['Capítulo anterior','Próximo capítulo','Última leitura','Continuar lendo']
+};
+
+function readingLanguage() {
+  return readingLabels[
+    document.documentElement.lang
+  ] || readingLabels.de;
+}
+
+function readingStorageKey() {
+  return verseStorageKey() + '-position';
+}
+
+function getReadingPosition() {
+  try {
+    return JSON.parse(
+      localStorage.getItem(readingStorageKey())
+    );
+  } catch {
+    return null;
+  }
+}
+
+function saveReadingPosition() {
+  const book = document.getElementById('bible-book');
+  const chapter = document.getElementById('bible-chapter');
+
+  if (!book || !chapter) return;
+
+  localStorage.setItem(
+    readingStorageKey(),
+    JSON.stringify({
+      book: book.value,
+      chapter: chapter.value
+    })
+  );
+}
+
+async function goToBibleChapter(bookId, chapterId) {
+  const book = document.getElementById('bible-book');
+  const chapter = document.getElementById('bible-chapter');
+
+  if (!book || !chapter) return;
+
+  book.value = bookId;
+
+  book.dispatchEvent(
+    new Event('change', {bubbles:true})
+  );
+
+  chapter.value = String(chapterId);
+
+  await showBibleChapter();
+
+  saveReadingPosition();
+  updateChapterNavigation();
+  decorateVerses();
+
+  document.getElementById('bible-content')
+    ?.scrollIntoView({
+      behavior:'smooth',
+      block:'start'
+    });
+}
+
+function getAdjacentChapter(direction) {
+  const book = document.getElementById('bible-book');
+  const chapter = document.getElementById('bible-chapter');
+
+  if (!book || !chapter) return null;
+
+  const index = bibleBooks.findIndex(
+    b => b[0] === book.value
+  );
+
+  if (index < 0) return null;
+
+  const current = Number(chapter.value);
+  const target = current + direction;
+  const max = bibleBooks[index][2];
+
+  if (target >= 1 && target <= max) {
+    return {
+      book:book.value,
+      chapter:target
+    };
+  }
+
+  const nextBook = bibleBooks[index + direction];
+
+  if (!nextBook) return null;
+
+  return {
+    book:nextBook[0],
+    chapter:direction === 1 ? 1 : nextBook[2]
+  };
+}
+
+function updateChapterNavigation() {
+  const t = readingLanguage();
+
+  document.querySelectorAll('.gf-chapter-nav')
+    .forEach(nav => {
+
+      const previous = getAdjacentChapter(-1);
+      const next = getAdjacentChapter(1);
+
+      const left = nav.querySelector('.gf-prev');
+      const right = nav.querySelector('.gf-next');
+
+      function label(position, fallback) {
+        if (!position) return fallback;
+
+        const name = bibleBooks.find(
+          b => b[0] === position.book
+        )?.[1];
+
+        return name + ' ' + position.chapter;
+      }
+
+      left.textContent = '‹ ' + label(previous,t[0]);
+      right.textContent = label(next,t[1]) + ' ›';
+
+      left.disabled = !previous;
+      right.disabled = !next;
+
+      left.style.opacity = previous ? '1' : '0.3';
+      right.style.opacity = next ? '1' : '0.3';
+
+      left.onclick = () => {
+        if (previous) {
+          goToBibleChapter(
+            previous.book,
+            previous.chapter
+          );
+        }
+      };
+
+      right.onclick = () => {
+        if (next) {
+          goToBibleChapter(
+            next.book,
+            next.chapter
+          );
+        }
+      };
+    });
+}
+
+function createChapterNavigation() {
+  const nav = document.createElement('div');
+
+  nav.className = 'gf-chapter-nav';
+
+  nav.style.cssText = `
+    display:flex;
+    gap:8px;
+    margin:16px 0;
+  `;
+
+  const left = personalBibleButton('', () => {});
+  const right = personalBibleButton('', () => {});
+
+  left.className = 'gf-prev';
+  right.className = 'gf-next';
+
+  left.style.flex = '1';
+  right.style.flex = '1';
+
+  nav.append(left,right);
+
+  return nav;
+}
+
+function installReadingNavigation() {
+  const content = document.getElementById('bible-content');
+
+  if (!content || content.dataset.navigationReady) return;
+
+  content.dataset.navigationReady = 'true';
+
+  const position = getReadingPosition();
+
+  content.before(createChapterNavigation());
+  content.after(createChapterNavigation());
+
+  if (position) {
+    goToBibleChapter(
+      position.book,
+      position.chapter
+    );
+  } else {
+    updateChapterNavigation();
+    saveReadingPosition();
+  }
+}
+
+document.addEventListener('change', e => {
+  if (
+    e.target.id === 'bible-book' ||
+    e.target.id === 'bible-chapter'
+  ) {
+    saveReadingPosition();
+    updateChapterNavigation();
+  }
+});
+
+const readingObserver = new MutationObserver(
+  installReadingNavigation
+);
+
+readingObserver.observe(document.body,{
+  childList:true,
+  subtree:true
+});
+
+installReadingNavigation();
+
