@@ -1,4 +1,4 @@
-
+import { adminTranslations } from './admin-translations.js';
 import { adminReviewPanel } from './admin-review-panel.js';
 import { adminEditor } from './admin-editor.js';
 
