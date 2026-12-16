@@ -168,6 +168,50 @@ export async function adminDevotionals({
           ? 'Veröffentlicht'
           : 'Nicht veröffentlicht'
       );
+const review = button('Andacht überprüfen');
+review.style.color = '#c9a76a';
+
+const rightsStatus = element(
+  'p',
+  item.rights?.approved === true &&
+  item.rights?.commercialUse === true
+    ? '✓ Quellenprüfung abgeschlossen'
+    : '○ Quellenprüfung ausstehend'
+);
+
+const theologyStatus = element(
+  'p',
+  item.theology?.approved === true
+    ? '✓ Theologische Prüfung abgeschlossen'
+    : '○ Theologische Prüfung ausstehend'
+);
+
+const languageStatus = element(
+  'p',
+  '○ Sprachprüfung separat erforderlich'
+);
+
+review.onclick = () => {
+  if (!ready() || busy) return;
+
+  active = false;
+
+  adminReviewPanel({
+    root,
+    api,
+    valid,
+    item,
+    close: refresh
+  });
+};
+
+card.append(
+  rightsStatus,
+  theologyStatus,
+  languageStatus,
+  review
+);
+
 
       const edit = button('Andacht bearbeiten');
       edit.style.color = '#c9a76a';
