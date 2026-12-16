@@ -41,3 +41,45 @@ document.addEventListener('click',async e=>{let b=e.target.closest('button');if(
 }}catch(err){msg(err.message)}});
 document.addEventListener('change',async e=>{if(!deleting&&e.target.id==='language'){state.lang=e.target.value;await save();render()}});document.addEventListener('submit',async e=>{e.preventDefault();if(deleting)return;let f=new FormData(e.target);try{if(e.target.id==='food'){let values={};for(let k of metrics)values[k]=+f.get(k)*(['water','creatine','weight'].includes(k)?1:+f.get('amount')/100);state.entries.push({id:crypto.randomUUID(),date:day(),name:f.get('name'),values})}if(e.target.id==='goals')state.goals=Object.fromEntries(metrics.filter(k=>+f.get(k)>0).map(k=>[k,+f.get(k)]));if(e.target.id==='journal')state.journal.push({id:crypto.randomUUID(),date:day(),note:f.get('note')});if(e.target.id==='account'){if(e.submitter.value==='register'){let c=await api.createUserWithEmailAndPassword(api.auth,f.get('email'),f.get('password'));await api.sendEmailVerification(c.user);msg('Verification email sent.')}else await api.signInWithEmailAndPassword(api.auth,f.get('email'),f.get('password'));return}await save();render()}catch(err){msg(err.message)}});
 render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(console.error);if(firebaseConfig){try{let [a,b,c]=await Promise.all(['app','auth','firestore'].map(x=>import('https://www.gstatic.com/firebasejs/10.14.1/firebase-'+x+'.js')));let app=a.initializeApp(firebaseConfig);api={...b,...c,auth:b.getAuth(app),db:c.getFirestore(app)};b.onAuthStateChanged(api.auth,async u=>{user=u;tr.reset();state=JSON.parse(localStorage.getItem('gf-'+(u?.uid||'guest'))||'null')||fresh();if(u?.emailVerified){try{let snap=await c.getDoc(c.doc(api.db,'users',u.uid));if(snap.exists())state=snap.data()}catch(e){msg(e.message)}}render()});render()}catch(e){msg(e.message)}}
+
+function renderDashboard() {
+  const d = dashboardText[state.lang] || dashboardText.de;
+
+  document.documentElement.lang = state.lang;
+
+  $('#slogan').textContent = d.slogan;
+
+  $('#verse').innerHTML = dailyCard(
+    state.lang,
+    idx(),
+    faith[state.lang][idx()],
+    state.favorites.includes(idx())
+  );
+
+  $('#nav').innerHTML = navigation(state.lang, page);
+
+  $('#nav').setAttribute('aria-label', d.profile + ' / ' + d.today);
+
+  if (page === 0) {
+    $('#view').innerHTML = `<h2>${d.today}</h2>` +
+      dashboard({
+        lang: state.lang,
+        goals: state.goals,
+        total,
+        name,
+        unit,
+        date: day()
+      });
+  }
+
+  if (page === 7) {
+    $('#view').innerHTML = `
+      <h2>${d.profile}</h2>
+      <div class="profile-menu">
+        <button data-page="3">${t(3)}</button>
+        <button data-page="4">${t(4)}</button>
+        <button data-page="5">${t(5)}</button>
+      </div>
+    `;
+  }
+}
