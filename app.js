@@ -27,6 +27,40 @@ document.addEventListener('click',async e=>{let b=e.target.closest('button');if(
     await account.reload();
     await account.getIdToken(true);
     await api.waitForPendingWrites(api.db);
+    
+const prayersRef = api.collection(
+  api.db,
+  'users',
+  account.uid,
+  'prayers'
+);
+
+while (true) {
+  const snapshot = await api.getDocsFromServer(
+    api.query(prayersRef,api.limit(400))
+  );
+
+  if (snapshot.empty) break;
+
+  const batch = api.writeBatch(api.db);
+
+  snapshot.docs.forEach(prayer => {
+    batch.delete(prayer.ref);
+  });
+
+  await batch.commit();
+}
+
+const prayerCheck = await api.getDocsFromServer(
+  api.query(prayersRef,api.limit(1))
+);
+
+if (!prayerCheck.empty) {
+  throw Error(
+    'Prayer data deletion could not be confirmed.'
+  );
+}
+
     const ref=api.doc(api.db,'users',account.uid);
     await api.deleteDoc(ref);
     const check=await api.getDocFromServer(ref);
