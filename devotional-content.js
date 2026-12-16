@@ -16,9 +16,24 @@ export const devotionalPolicy = {
 
 export const devotionalContent = [];
 
+const categories = [
+  'faith',
+  'prayer',
+  'gratitude',
+  'love',
+  'discipline',
+  'hope',
+  'temptation',
+  'forgiveness',
+  'discipleship',
+  'suffering',
+  'grace',
+  'growth'
+];
+
 function hasText(value) {
-  return typeof value === 'string'
-    && value.trim().length > 0;
+  return typeof value === 'string' &&
+    value.trim().length > 0;
 }
 
 function validSource(value) {
@@ -38,60 +53,52 @@ export function isApprovedDevotional(
   }
 
   if (
-    !translationPolicy.supportedLanguages.includes(lang)
+    !translationPolicy.supportedLanguages
+      .includes(lang)
   ) {
     return false;
   }
 
-  const translation = item.translations?.[lang];
-
-  if (!translation) return false;
-
-  const originalLanguage =
-    lang === item.originalLanguage;
-
   return (
     item.published === true &&
+    item.language === lang &&
 
     hasText(item.id) &&
+    hasText(item.devotionalId) &&
+
+    item.id ===
+      item.devotionalId + '_' + lang &&
+
+    hasText(item.title) &&
+    hasText(item.text) &&
     hasText(item.author) &&
     hasText(item.originalWork) &&
-    hasText(item.originalText) &&
-    hasText(item.category) &&
+    hasText(item.license) &&
 
-    item.origin === 'human' &&
+    categories.includes(item.category) &&
     validSource(item.source) &&
 
     Array.isArray(item.bibleReferences) &&
     item.bibleReferences.length > 0 &&
-    item.bibleReferences.every(hasText) &&
-
-    item.rights?.approved === true &&
-    item.rights?.commercialUse === true &&
-    hasText(item.rights?.reviewedBy) &&
-
-    item.theology?.approved === true &&
-    hasText(item.theology?.reviewedBy) &&
-    hasText(item.theology?.reviewedAt) &&
-
-    translation.approved === true &&
-    translation.rightsApproved === true &&
-    translation.commercialUse === true &&
-    hasText(translation.reviewedBy) &&
-    hasText(translation.reviewedAt) &&
-
-    hasText(translation.title) &&
-    hasText(translation.text) &&
-    validSource(translation.source) &&
-
-    (
-      originalLanguage
-        ? translation.origin === 'original'
-          && translation.text === item.originalText
-        : translation.origin === 'human'
-          && hasText(translation.translator)
-    )
+    item.bibleReferences.every(hasText)
   );
+}
+
+function formatDevotional(item) {
+  return {
+    id: item.devotionalId,
+    publicId: item.id,
+    language: item.language,
+    author: item.author,
+    originalWork: item.originalWork,
+    source: item.source,
+    license: item.license,
+    translator: item.translator || null,
+    bibleReferences: item.bibleReferences,
+    category: item.category,
+    title: item.title,
+    text: item.text
+  };
 }
 
 export function getApprovedDevotionals(
@@ -101,20 +108,119 @@ export function getApprovedDevotionals(
     .filter(item =>
       isApprovedDevotional(item, lang)
     )
-    .map(item => {
-      const translation = item.translations[lang];
-
-      return {
-        id: item.id,
-        author: item.author,
-        originalWork: item.originalWork,
-        source: item.source,
-        translationSource: translation.source,
-        translator: translation.translator || null,
-        bibleReferences: item.bibleReferences,
-        category: item.category,
-        title: translation.title,
-        text: translation.text
-      };
-    });
+    .map(formatDevotional);
 }
+
+export async function loadApprovedDevotionals({
+  api,
+  lang = 'de',
+  valid = () => true
+}) {
+  if (
+    !translationPolicy.supportedLanguages
+      .includes(lang)
+  ) {
+    return [];
+  }
+
+  if (!valid()) return [];
+
+  if (!api?.db) {
+    throw Error(
+      'Firebase ist nicht verbunden.'
+    );
+  }
+
+  if (!navigator.onLine) {
+    throw Error(
+      'Internetverbindung erforderlich.'
+    );
+  }
+
+  const reference = api.collection(
+    api.db,
+    'publicDevotionals'
+  );
+
+  const request = api.query(
+    reference,
+
+    api.where(
+      'language',
+      '==',
+      lang
+    ),
+
+    api.where(
+      'published',
+      '==',
+      true
+    )
+  );
+
+  const snapshot =
+    await api.getDocsFromServer(request);
+
+  if (!valid()) return [];
+
+  return snapshot.docs
+    .map(doc => ({
+      ...doc.data(),
+      id: doc.id
+    }))
+    .filter(item =>
+      isApprovedDevotional(item, lang)
+    )
+    .map(formatDevotional)
+    .sort((a, b) =>
+      a.title.localeCompare(b.title, lang)
+    );
+}
+
+export async function loadPublishedDevotional({
+  api,
+  id,
+  lang = 'de',
+  valid = () => true
+}) {
+  if (!valid()) return null;
+
+  if (
+    !hasText(id) ||
+    !translationPolicy.supportedLanguages
+      .includes(lang)
+  ) {
+    return null;
+  }
+
+  if (!api?.db || !navigator.onLine) {
+    throw Error(
+      'Internetverbindung erforderlich.'
+    );
+  }
+
+  const reference = api.doc(
+    api.db,
+    'publicDevotionals',
+    id + '_' + lang
+  );
+
+  const snapshot =
+    await api.getDocFromServer(reference);
+
+  if (!valid() || !snapshot.exists()) {
+    return null;
+  }
+
+  const item = {
+    ...snapshot.data(),
+    id: snapshot.id
+  };
+
+  if (!isApprovedDevotional(item, lang)) {
+    return null;
+  }
+
+  return formatDevotional(item);
+}
+
