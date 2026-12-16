@@ -1,3 +1,4 @@
+
 import { adminTranslations } from './admin-translations.js';
 import { adminReviewPanel } from './admin-review-panel.js';
 import { adminEditor } from './admin-editor.js';
@@ -16,6 +17,10 @@ const categories = {
   grace: 'Gnade',
   growth: 'Geistliches Wachstum'
 };
+
+const languages = [
+  'de', 'en', 'ru', 'es', 'fr', 'pt'
+];
 
 const statusLabels = {
   draft: 'Entwurf',
@@ -168,89 +173,88 @@ export async function adminDevotionals({
           ? 'Veröffentlicht'
           : 'Nicht veröffentlicht'
       );
-const review = button('Andacht überprüfen');
-review.style.color = '#c9a76a';
 
-const rightsStatus = element(
-  'p',
-  item.rights?.approved === true &&
-  item.rights?.commercialUse === true
-    ? '✓ Quellenprüfung abgeschlossen'
-    : '○ Quellenprüfung ausstehend'
-);
+      const rightsStatus = element(
+        'p',
+        item.rights?.approved === true &&
+        item.rights?.commercialUse === true
+          ? '✓ Quellenprüfung abgeschlossen'
+          : '○ Quellenprüfung ausstehend'
+      );
 
-const theologyStatus = element(
-  'p',
-  item.theology?.approved === true
-    ? '✓ Theologische Prüfung abgeschlossen'
-    : '○ Theologische Prüfung ausstehend'
-);
+      const theologyStatus = element(
+        'p',
+        item.theology?.approved === true
+          ? '✓ Theologische Prüfung abgeschlossen'
+          : '○ Theologische Prüfung ausstehend'
+      );
 
-const languageStatus = element(
-  'p',
-  '○ Sprachprüfung separat erforderlich'
-);
+      const languageStatus = element(
+        'p',
+        '○ Sprachprüfung separat erforderlich'
+      );
 
-review.onclick = () => {
-  if (!ready() || busy) return;
+      const count = languages.filter(
+        lang =>
+          item.translations?.[lang]?.text?.trim()
+      ).length;
 
-  active = false;
+      const translationCount = element(
+        'p',
+        'Sprachfassungen: ' + count + ' / 6'
+      );
 
-  adminReviewPanel({
-    root,
-    api,
-    valid,
-    item,
-    close: refresh
-  });
-};
+      translationCount.style.color = '#c9a76a';
 
-const review = button('Andacht überprüfen');
-review.style.color = '#c9a76a';
+      const review = button(
+        'Andacht überprüfen'
+      );
 
-const rightsStatus = element(
-  'p',
-  item.rights?.approved === true &&
-  item.rights?.commercialUse === true
-    ? '✓ Quellenprüfung abgeschlossen'
-    : '○ Quellenprüfung ausstehend'
-);
+      review.style.color = '#c9a76a';
 
-const theologyStatus = element(
-  'p',
-  item.theology?.approved === true
-    ? '✓ Theologische Prüfung abgeschlossen'
-    : '○ Theologische Prüfung ausstehend'
-);
+      review.disabled =
+        item.status === 'disabled';
 
-const languageStatus = element(
-  'p',
-  '○ Sprachprüfung separat erforderlich'
-);
+      review.onclick = () => {
+        if (!ready() || busy) return;
 
-review.onclick = () => {
-  if (!ready() || busy) return;
+        if (item.status === 'disabled') return;
 
-  active = false;
+        active = false;
 
-  adminReviewPanel({
-    root,
-    api,
-    valid,
-    item,
-    close: refresh
-  });
-};
+        adminReviewPanel({
+          root,
+          api,
+          valid,
+          item,
+          close: refresh
+        });
+      };
 
-card.append(
-  rightsStatus,
-  theologyStatus,
-  languageStatus,
-  review
-);
+      const translations = button(
+        'Übersetzungen verwalten'
+      );
 
+      translations.style.color = '#c9a76a';
 
-      const edit = button('Andacht bearbeiten');
+      translations.onclick = () => {
+        if (!ready() || busy) return;
+
+        active = false;
+
+        adminTranslations({
+          root,
+          api,
+          valid,
+          item,
+          close: refresh
+        });
+      };
+
+      const edit = button(
+        'Andacht bearbeiten'
+      );
+
       edit.style.color = '#c9a76a';
 
       const disable = button(
@@ -260,7 +264,10 @@ card.append(
       disable.disabled =
         item.status === 'disabled';
 
-      const remove = button('Andacht löschen');
+      const remove = button(
+        'Andacht löschen'
+      );
+
       remove.style.color = '#e47777';
 
       const feedback = element('p');
@@ -300,6 +307,8 @@ card.append(
 
         busy = true;
 
+        review.disabled = true;
+        translations.disabled = true;
         edit.disabled = true;
         disable.disabled = true;
         remove.disabled = true;
@@ -317,7 +326,9 @@ card.append(
             api.db,
             async tx => {
               if (!ready()) {
-                throw Error('Zugriff abgelaufen.');
+                throw Error(
+                  'Zugriff abgelaufen.'
+                );
               }
 
               const snap = await tx.get(ref);
@@ -329,12 +340,16 @@ card.append(
               }
 
               if (!ready()) {
-                throw Error('Zugriff abgelaufen.');
+                throw Error(
+                  'Zugriff abgelaufen.'
+                );
               }
 
               if (
-                JSON.stringify(snap.data().updatedAt)
-                !== JSON.stringify(item.updatedAt)
+                JSON.stringify(
+                  snap.data().updatedAt
+                ) !==
+                JSON.stringify(item.updatedAt)
               ) {
                 throw Error(
                   'Andacht wurde geändert. Bitte neu öffnen.'
@@ -361,31 +376,43 @@ card.append(
           }
         } finally {
           busy = false;
+
+          review.disabled =
+            item.status === 'disabled';
+
+          translations.disabled = false;
           edit.disabled = false;
+
           disable.disabled =
             item.status === 'disabled';
+
           remove.disabled = false;
           add.disabled = false;
         }
       }
 
-      disable.onclick = () => change('disable');
-      remove.onclick = () => change('delete');
+      disable.onclick = () =>
+        change('disable');
+
+      remove.onclick = () =>
+        change('delete');
 
       card.append(
-  heading,
-  author,
-  state,
-  publication,
-  rightsStatus,
-  theologyStatus,
-  languageStatus,
-  review,
-  edit,
-  disable,
-  remove,
-  feedback
-);
+        heading,
+        author,
+        state,
+        publication,
+        rightsStatus,
+        theologyStatus,
+        languageStatus,
+        translationCount,
+        review,
+        translations,
+        edit,
+        disable,
+        remove,
+        feedback
+      );
 
       list.append(card);
     }
@@ -439,7 +466,10 @@ function editDevotional({
       for (const [value, name] of
         Object.entries(categories)) {
 
-        const option = element('option', name);
+        const option = element(
+          'option', name
+        );
+
         option.value = value;
         input.append(option);
       }
@@ -494,7 +524,7 @@ function editDevotional({
     )
   );
 
-  const save = button('Als Entwurf speichern');
+  const save = button('Änderungen speichern');
   save.type = 'submit';
   save.className = 'primary-action';
 
@@ -538,7 +568,8 @@ function editDevotional({
       save.disabled = true;
       back.disabled = true;
 
-      status.textContent = 'Wird gespeichert…';
+      status.textContent =
+        'Wird gespeichert…';
 
       try {
         const data = new FormData(form);
@@ -593,7 +624,9 @@ function editDevotional({
           api.db,
           async tx => {
             if (!ready()) {
-              throw Error('Zugriff abgelaufen.');
+              throw Error(
+                'Zugriff abgelaufen.'
+              );
             }
 
             const snap = await tx.get(ref);
@@ -615,10 +648,9 @@ function editDevotional({
               );
             }
 
-            if (![
-              'de', 'en', 'ru',
-              'es', 'fr', 'pt'
-            ].includes(current.originalLanguage)) {
+            if (!languages.includes(
+              current.originalLanguage
+            )) {
               throw Error(
                 'Ungültige Originalsprache.'
               );
@@ -647,6 +679,7 @@ function editDevotional({
               title: value('title'),
               text: originalText,
               source: source.href,
+              license: value('license'),
               origin: 'original',
               approved: false,
               rightsApproved: false,
@@ -654,7 +687,9 @@ function editDevotional({
             };
 
             if (!ready()) {
-              throw Error('Zugriff abgelaufen.');
+              throw Error(
+                'Zugriff abgelaufen.'
+              );
             }
 
             tx.update(ref, {
@@ -667,7 +702,10 @@ function editDevotional({
               category: value('category'),
               originalText,
 
-              status: 'draft',
+              status: current.status === 'disabled'
+                ? 'disabled'
+                : 'draft',
+
               published: false,
 
               rights: {
@@ -699,4 +737,3 @@ function editDevotional({
     }
   );
 }
-
