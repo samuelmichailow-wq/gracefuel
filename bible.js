@@ -2316,3 +2316,61 @@ chapterIndexObserver.observe(document.body,{
 
 refreshBibleChapters();
 
+const verseMenuBeforeShare = openVerseMenu;
+
+openVerseMenu = function (p) {
+  verseMenuBeforeShare(p);
+
+  const overlay = document.getElementById('verse-menu');
+
+  if (!overlay) return;
+
+  const book = document.getElementById('bible-book');
+  const chapter = document.getElementById('bible-chapter');
+  const number = p.querySelector('sup')?.textContent;
+
+  const language = activeBible;
+  const translation = bibleVersions[language].name;
+
+  const reference =
+    localBibleName(book.value) +
+    ' ' + chapter.value + ':' + number;
+
+  const copy = p.cloneNode(true);
+  copy.querySelector('sup')?.remove();
+
+  const verse = copy.textContent.trim();
+
+  const labels =
+    verseLabels[document.documentElement.lang] ||
+    verseLabels.de;
+
+  const shareButton = Array.from(
+    overlay.querySelectorAll('button')
+  ).find(button =>
+    button.textContent.trim() === labels[3]
+  );
+
+  if (!shareButton) return;
+
+  shareButton.onclick = async () => {
+    const text =
+      reference + '\n\n' +
+      verse + '\n\n' +
+      translation + '\n\n' +
+      'GraceFuel';
+
+    try {
+      if (navigator.share) {
+        await navigator.share({text});
+      } else {
+        await navigator.clipboard.writeText(text);
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        prompt(labels[3],text);
+      }
+    }
+  };
+};
+
