@@ -151,6 +151,113 @@ export async function adminDevotionals({
         publication
       );
 
+const actions = document.createElement('div');
+
+const disable = document.createElement('button');
+disable.type = 'button';
+disable.textContent = 'Andacht deaktivieren';
+disable.disabled = item.status === 'disabled';
+
+const remove = document.createElement('button');
+remove.type = 'button';
+remove.textContent = 'Andacht löschen';
+remove.style.color = '#e47777';
+
+const feedback = document.createElement('p');
+
+let busy = false;
+
+async function changeDevotional(action) {
+  if (
+    !valid() ||
+    !active ||
+    busy ||
+    !card.isConnected
+  ) return;
+
+  if (!navigator.onLine) {
+    feedback.textContent =
+      'Internetverbindung erforderlich.';
+    return;
+  }
+
+  const question = action === 'delete'
+    ? 'Diese Andacht endgültig löschen?'
+    : 'Diese Andacht deaktivieren?';
+
+  if (!confirm(question)) return;
+
+  busy = true;
+  disable.disabled = true;
+  remove.disabled = true;
+  add.disabled = true;
+
+  feedback.textContent = 'Änderung wird gespeichert…';
+
+  try {
+    const ref = api.doc(
+      api.db,
+      'devotionals',
+      item.id
+    );
+
+    await api.runTransaction(api.db, async tx => {
+      if (!valid() || !active) {
+        throw Error('Administratorzugang abgelaufen.');
+      }
+
+      const snapshot = await tx.get(ref);
+
+      if (!snapshot.exists()) {
+        throw Error('Andacht nicht mehr vorhanden.');
+      }
+
+      if (!valid() || !active) {
+        throw Error('Administratorzugang abgelaufen.');
+      }
+
+      if (action === 'delete') {
+        tx.delete(ref);
+      } else {
+        tx.update(ref, {
+          status: 'disabled',
+          published: false,
+          updatedAt: api.serverTimestamp()
+        });
+      }
+    });
+
+    if (valid() && active) {
+      active = false;
+
+      adminDevotionals({
+        root,
+        api,
+        valid
+      });
+    }
+
+  } catch (error) {
+    if (valid() && active) {
+      feedback.textContent = error.message;
+    }
+  } finally {
+    busy = false;
+    disable.disabled = item.status === 'disabled';
+    remove.disabled = false;
+    add.disabled = false;
+  }
+}
+
+disable.onclick = () =>
+  changeDevotional('disable');
+
+remove.onclick = () =>
+  changeDevotional('delete');
+
+actions.append(disable, remove, feedback);
+card.append(actions);
+
       list.append(card);
     }
 
