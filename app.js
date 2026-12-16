@@ -153,3 +153,147 @@ if(firebaseConfig){try{
     state=next;accountReady=true;render();
   });
 }catch(e){accountReady=true;msg(e.message);render();}}
+
+import { devotionalLibrary } from './devotional.js';
+
+const devotionalLabels = {
+  de: 'Andachtsbibliothek',
+  en: 'Devotional Library',
+  ru: 'Духовные размышления',
+  es: 'Biblioteca devocional',
+  fr: 'Bibliothèque de méditations',
+  pt: 'Biblioteca devocional'
+};
+
+let devotionalOpen = false;
+let devotionalGeneration = -1;
+
+const renderBeforeDevotional = render;
+
+render = function () {
+  renderBeforeDevotional();
+
+  if (
+    page !== 2 ||
+    !accountReady ||
+    deleting ||
+    bibleOpen ||
+    prayerOpen ||
+    devotionalGeneration !== authGeneration
+  ) {
+    devotionalOpen = false;
+  }
+
+  if (
+    page !== 2 ||
+    !accountReady ||
+    deleting ||
+    bibleOpen ||
+    prayerOpen
+  ) return;
+
+  const view = document.getElementById('view');
+  const lang = state.lang || 'de';
+  const label =
+    devotionalLabels[lang] ||
+    devotionalLabels.de;
+
+  if (devotionalOpen) {
+    view.replaceChildren();
+
+    const root = document.createElement('div');
+    view.appendChild(root);
+
+    const generation = authGeneration;
+    const uid = user?.uid || null;
+
+    const valid = () =>
+      root.isConnected &&
+      generation === authGeneration &&
+      uid === (user?.uid || null) &&
+      bibleReady();
+
+    devotionalLibrary({
+      root,
+      lang,
+
+      get: () => valid()
+        ? state.devotionalFavorites || []
+        : [],
+
+      save: async items => {
+        if (!valid()) {
+          throw Error('Account unavailable');
+        }
+
+        const next = [...new Set(items)]
+          .filter(id =>
+            Number.isInteger(id) &&
+            id >= 0 &&
+            id < 6
+          );
+
+        if (uid) {
+          const ref = api.doc(
+            api.db,
+            'users',
+            uid
+          );
+
+          await api.setDoc(
+            ref,
+            { devotionalFavorites: next },
+            { merge: true }
+          );
+        }
+
+        if (!valid()) {
+          throw Error('Account changed');
+        }
+
+        state.devotionalFavorites = next;
+
+        localStorage.setItem(
+          'gf-' + (uid || 'guest'),
+          JSON.stringify(state)
+        );
+      },
+
+      close: () => {
+        devotionalOpen = false;
+        render();
+      }
+    });
+
+    return;
+  }
+
+  const card = document.createElement('div');
+  card.className = 'faith-card';
+
+  const title = document.createElement('h2');
+  title.textContent = label;
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'primary-action';
+  button.textContent = label;
+
+  button.onclick = () => {
+    devotionalGeneration = authGeneration;
+    devotionalOpen = true;
+    render();
+  };
+
+  card.append(title, button);
+
+  const cards = view.querySelectorAll('.faith-card');
+
+  if (cards.length) {
+    cards[cards.length - 1].after(card);
+  } else {
+    view.prepend(card);
+  }
+};
+
+render();
