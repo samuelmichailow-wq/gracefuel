@@ -425,4 +425,92 @@ render = function () {
 };
 
 render();
+import { adminDevotionals } from './admin-devotionals.js';
+
+// GraceFuel Version 47 - Devotional management
+
+const adminObserver = new MutationObserver(() => {
+  if (
+    page !== 7 ||
+    !adminOpen ||
+    !ownerReady() ||
+    adminGeneration !== authGeneration
+  ) return;
+
+  const view = document.getElementById('view');
+  const card = view.querySelector('.faith-card');
+
+  if (!card || view.querySelector('#manageDevotionals')) {
+    return;
+  }
+
+  const button = document.createElement('button');
+
+  button.id = 'manageDevotionals';
+  button.type = 'button';
+  button.className = 'primary-action';
+  button.textContent = 'Andachten verwalten';
+
+  button.onclick = async () => {
+    button.disabled = true;
+
+    const generation = authGeneration;
+    const session = adminRenderSession;
+    const uid = user.uid;
+
+    const valid = () =>
+      ownerReady() &&
+      adminOpen &&
+      page === 7 &&
+      generation === authGeneration &&
+      session === adminRenderSession &&
+      user.uid === uid;
+
+    const allowed = await checkAdmin({
+      user,
+      db: api.db,
+      doc: api.doc,
+      getDocFromServer: api.getDocFromServer
+    });
+
+    if (!valid()) return;
+
+    if (!allowed) {
+      adminOpen = false;
+      render();
+      return;
+    }
+
+    view.replaceChildren();
+
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.textContent = '← Administration';
+    back.onclick = () => render();
+
+    const root = document.createElement('div');
+    root.id = 'manageDevotionals';
+
+    view.append(back, root);
+
+    await adminDevotionals({
+      root,
+      api,
+      valid: () => valid() && root.isConnected
+    });
+  };
+
+  card.append(button);
+});
+
+adminObserver.observe(
+  document.getElementById('view'),
+  {
+    childList: true,
+    subtree: true
+  }
+);
+
+render();
+
 
