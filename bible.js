@@ -367,3 +367,228 @@ bibleObserver.observe(document.body, {
   subtree: true
 });
 
+const verseColors = [
+  '#c9a76a',
+  '#82a77c',
+  '#739cc9',
+  '#c98282',
+  '#ad8ac9'
+];
+
+const verseLabels = {
+  de: ['Markieren','Lesezeichen','Notiz','Teilen','Schließen','Entfernen'],
+  en: ['Highlight','Bookmark','Note','Share','Close','Remove'],
+  ru: ['Выделить','Закладка','Заметка','Поделиться','Закрыть','Удалить'],
+  es: ['Resaltar','Marcador','Nota','Compartir','Cerrar','Eliminar'],
+  fr: ['Surligner','Signet','Note','Partager','Fermer','Supprimer'],
+  pt: ['Destacar','Marcador','Nota','Compartilhar','Fechar','Remover']
+};
+
+function verseStorageKey() {
+  return 'gf-bible-personal-' +
+    (typeof user !== 'undefined' && user
+      ? user.uid : 'guest');
+}
+
+function readVerseData() {
+  try {
+    return JSON.parse(
+      localStorage.getItem(verseStorageKey())
+    ) || {};
+  } catch {
+    return {};
+  }
+}
+
+function saveVerseData(data) {
+  localStorage.setItem(
+    verseStorageKey(),
+    JSON.stringify(data)
+  );
+}
+
+function verseKey(p) {
+  const book = document.getElementById('bible-book');
+  const chapter = document.getElementById('bible-chapter');
+  const number = p.querySelector('sup')?.textContent;
+
+  return `ELB1905:${book.value}:${chapter.value}:${number}`;
+}
+
+function decorateVerses() {
+  const data = readVerseData();
+
+  document.querySelectorAll('#bible-content p')
+    .forEach(p => {
+      if (!p.querySelector('sup')) return;
+
+      const item = data[verseKey(p)] || {};
+
+      p.style.cursor = 'pointer';
+      p.style.borderRadius = '10px';
+      p.style.padding = '10px';
+      p.style.background = item.color
+        ? item.color + '30' : 'transparent';
+
+      p.style.borderLeft = item.bookmark
+        ? '3px solid #c9a76a'
+        : '3px solid transparent';
+    });
+}
+
+function openVerseMenu(p) {
+  document.getElementById('verse-menu')?.remove();
+
+  const key = verseKey(p);
+  const data = readVerseData();
+  const item = data[key] || {};
+  const lang = document.documentElement.lang;
+  const t = verseLabels[lang] || verseLabels.de;
+
+  const book = document.getElementById('bible-book');
+  const chapter = document.getElementById('bible-chapter');
+  const reference = book.selectedOptions[0].textContent.trim()
+    + ' ' + chapter.value + ':'
+    + p.querySelector('sup').textContent;
+
+  const verse = p.textContent;
+
+  const overlay = document.createElement('div');
+  overlay.id = 'verse-menu';
+
+  overlay.style.cssText = `
+    position:fixed;
+    inset:0;
+    background:#0009;
+    z-index:9999;
+    display:flex;
+    align-items:flex-end;
+  `;
+
+  const panel = document.createElement('div');
+
+  panel.style.cssText = `
+    background:#191919;
+    color:#f5f0e6;
+    width:100%;
+    padding:24px;
+    padding-bottom:40px;
+    border-radius:24px 24px 0 0;
+    border:1px solid #444;
+    max-height:80vh;
+    overflow:auto;
+  `;
+
+  const title = document.createElement('h2');
+  title.textContent = reference;
+
+  const text = document.createElement('p');
+  text.textContent = verse;
+
+  panel.append(title, text);
+
+  function update() {
+    data[key] = item;
+    saveVerseData(data);
+    decorateVerses();
+    overlay.remove();
+  }
+
+  function button(label, action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.style.margin = '5px';
+    b.onclick = action;
+    panel.appendChild(b);
+    return b;
+  }
+
+  const heading = document.createElement('h3');
+  heading.textContent = t[0];
+  panel.appendChild(heading);
+
+  verseColors.forEach(color => {
+    const b = button(' ', () => {
+      item.color = color;
+      update();
+    });
+
+    b.style.cssText = `
+      background:${color};
+      width:38px;
+      height:38px;
+      border-radius:50%;
+      margin:6px;
+    `;
+    b.setAttribute('aria-label', t[0] + ' ' + color);
+  });
+
+  panel.appendChild(document.createElement('hr'));
+
+  button('☆ ' + t[1], () => {
+    item.bookmark = !item.bookmark;
+    update();
+  });
+
+  button('✎ ' + t[2], () => {
+    const note = prompt(t[2], item.note || '');
+    if (note !== null) {
+      item.note = note;
+      update();
+    }
+  });
+
+  button(t[3], async () => {
+    const text = reference +
+      '\n' + verse + '\nElberfelder 1905';
+
+    try {
+      if (navigator.share) {
+        await navigator.share({text});
+      } else {
+        await navigator.clipboard.writeText(text);
+      }
+    } catch (e) {
+      if (e.name !== 'AbortError') {
+        prompt(t[3], text);
+      }
+    }
+  });
+
+  button(t[5], () => {
+    delete data[key];
+    saveVerseData(data);
+    decorateVerses();
+    overlay.remove();
+  });
+
+  button(t[4], () => overlay.remove());
+
+  overlay.appendChild(panel);
+  document.body.appendChild(overlay);
+
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.remove();
+  });
+}
+
+document.addEventListener('click', e => {
+  const p = e.target.closest('#bible-content p');
+
+  if (p && p.querySelector('sup')) {
+    openVerseMenu(p);
+  }
+});
+
+const verseObserver = new MutationObserver(() => {
+  decorateVerses();
+});
+
+verseObserver.observe(document.body, {
+  childList: true,
+  subtree: true
+});
+
+decorateVerses();
+
