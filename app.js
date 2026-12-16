@@ -248,3 +248,38 @@ render = function () {
 };
 
 render();
+
+const bibleAccountGuard = () => {
+  if (deleting) return false;
+
+  if (!api) return true;
+
+  const active = api.auth.currentUser;
+
+  if (!active && !user) return true;
+
+  return Boolean(
+    active &&
+    user &&
+    active.uid === user.uid &&
+    active.emailVerified
+  );
+};
+
+connectBibleAccount({
+  get: () => bibleAccountGuard() ? state : null,
+
+  ready: bibleAccountGuard,
+
+  save: () => {
+    if (bibleAccountGuard()) return save();
+  }
+});
+
+if (api) {
+  api.onAuthStateChanged(api.auth, () => {
+    closeBibleOverlays();
+  });
+}
+
+render();
