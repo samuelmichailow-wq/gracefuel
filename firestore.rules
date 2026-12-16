@@ -4,15 +4,44 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isOwner(uid) {
+    function isVerified() {
       return request.auth != null
-        && request.auth.uid == uid
         && request.auth.token.email_verified == true;
     }
+
+    function isOwner(uid) {
+      return isVerified()
+        && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified()
+        && exists(
+          /databases/$(database)/documents/admins/$(request.auth.uid)
+        )
+        && get(
+          /databases/$(database)/documents/admins/$(request.auth.uid)
+        ).data.role == 'admin'
+        && get(
+          /databases/$(database)/documents/admins/$(request.auth.uid)
+        ).data.active == true;
+    }
+
+    // Administratorrechte
+
+    match /admins/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // Persönliche Nutzerdaten
 
     match /users/{uid} {
 
       allow read, write: if isOwner(uid);
+
+      // Gebetstagebuch
 
       match /prayers/{prayerId} {
 
@@ -48,6 +77,66 @@ service cloud.firestore {
             || request.resource.data.answeredAt is string
           );
       }
+    }
+
+    // Andachtsbibliothek
+
+    match /devotionals/{devotionalId} {
+
+      allow read: if isAdmin()
+        || (
+          isVerified()
+          && resource.data.status == 'approved'
+          && resource.data.published == true
+          && resource.data.origin == 'human'
+          && resource.data.rights.approved == true
+          && resource.data.rights.commercialUse == true
+          && resource.data.theology.approved == true
+        );
+
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Gemeldete Andachten
+
+    match /devotionalReports/{reportId} {
+
+      allow read, delete: if isAdmin();
+
+      allow create: if isVerified()
+        && request.resource.data.keys().hasAll([
+          'uid',
+          'devotionalId',
+          'reason',
+          'note',
+          'createdAt',
+          'status'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'devotionalId',
+          'reason',
+          'note',
+          'createdAt',
+          'status'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.devotionalId is string
+        && request.resource.data.devotionalId.size() > 0
+        && request.resource.data.devotionalId.size() <= 100
+        && request.resource.data.reason in [
+          'theological_error',
+          'incorrect_translation',
+          'incorrect_bible_reference',
+          'copyright_issue',
+          'other'
+        ]
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 2000
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.status == 'open';
+
+      allow update: if isAdmin();
     }
   }
 }
