@@ -253,3 +253,117 @@ document.addEventListener("change", e => {
     </option>`
   ).join("");
 });
+let germanBible = null;
+let bibleLoading = null;
+
+async function loadGermanBible() {
+  if (germanBible) return germanBible;
+
+  if (!bibleLoading) {
+    bibleLoading = fetch('./bible-de.json')
+      .then(response => {
+        if (!response.ok) {
+          throw new Error('Bibeldatei nicht erreichbar');
+        }
+        return response.json();
+      })
+      .then(data => {
+        germanBible = data;
+        return data;
+      })
+      .catch(error => {
+        bibleLoading = null;
+        throw error;
+      });
+  }
+
+  return bibleLoading;
+}
+
+async function showBibleChapter() {
+  const book = document.getElementById('bible-book');
+  const chapter = document.getElementById('bible-chapter');
+  const content = document.getElementById('bible-content');
+
+  if (!book || !chapter || !content) return;
+
+  const bookId = book.value;
+  const chapterId = chapter.value;
+
+  content.textContent = 'Bibel wird geladen …';
+
+  try {
+    const data = await loadGermanBible();
+
+    if (!content.isConnected ||
+        book.value !== bookId ||
+        chapter.value !== chapterId) return;
+
+    const verses = data[bookId]?.[chapterId];
+
+    if (!verses) {
+      content.textContent = 'Kapitel nicht verfügbar.';
+      return;
+    }
+
+    const bookName = bibleBooks.find(
+      b => b[0] === bookId
+    )[1];
+
+    content.replaceChildren();
+
+    const title = document.createElement('h2');
+    title.textContent = bookName + ' ' + chapterId;
+    content.appendChild(title);
+
+    const translation = document.createElement('small');
+    translation.textContent = 'Elberfelder 1905';
+    content.appendChild(translation);
+
+    for (const [number, text] of verses) {
+      const p = document.createElement('p');
+      p.style.lineHeight = '1.85';
+      p.style.fontSize = '17px';
+
+      const verse = document.createElement('sup');
+      verse.style.color = '#c9a76a';
+      verse.style.marginRight = '8px';
+      verse.textContent = number;
+
+      p.appendChild(verse);
+      p.appendChild(document.createTextNode(text));
+      content.appendChild(p);
+    }
+
+    const source = document.createElement('small');
+    source.textContent = 'Quelle: eBible.org';
+    content.appendChild(source);
+
+  } catch (error) {
+    content.textContent = 'Bibel konnte nicht geladen werden.';
+  }
+}
+
+document.addEventListener('change', e => {
+  if (
+    e.target.id === 'bible-book' ||
+    e.target.id === 'bible-chapter'
+  ) {
+    showBibleChapter();
+  }
+});
+
+const bibleObserver = new MutationObserver(() => {
+  const content = document.getElementById('bible-content');
+
+  if (content && !content.dataset.loaded) {
+    content.dataset.loaded = 'true';
+    showBibleChapter();
+  }
+});
+
+bibleObserver.observe(document.body, {
+  childList: true,
+  subtree: true
+});
+
