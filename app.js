@@ -226,12 +226,11 @@ render = function () {
           throw Error('Account unavailable');
         }
 
-        const next = [...new Set(items)]
-          .filter(id =>
-            Number.isInteger(id) &&
-            id >= 0 &&
-            id < 6
-          );
+  const next = [...new Set(items)]
+  .filter(id =>
+    typeof id === 'string' &&
+    /^[a-zA-Z0-9_-]{1,100}$/.test(id)
+  );
 
         if (uid) {
           const ref = api.doc(
