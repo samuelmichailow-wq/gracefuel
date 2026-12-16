@@ -1452,3 +1452,140 @@ export function importPreviousBibleData() {
   decorateVerses();
 }
 
+const bibleVersions = {
+  de: {
+    name: 'Elberfelder 1905',
+    file: 'bible-de.json',
+    id: 'ELB1905'
+  },
+  en: {
+    name: 'American Standard Version 1901',
+    file: 'bible-en.json',
+    id: 'ASV1901'
+  },
+  ru: {
+    name: 'Синодальный перевод',
+    file: 'bible-ru.json',
+    id: 'RUSYN'
+  }
+};
+
+let activeBible =
+  localStorage.getItem('gf-bible-language') || 'de';
+
+if (!bibleVersions[activeBible]) activeBible = 'de';
+
+const bibleCache = {};
+
+loadGermanBible = async function () {
+  const language = activeBible;
+
+  if (!bibleCache[language]) {
+    bibleCache[language] = fetch(
+      './' + bibleVersions[language].file
+    )
+      .then(response => {
+        if (!response.ok) {
+          throw new Error('Bible unavailable');
+        }
+        return response.json();
+      })
+      .catch(error => {
+        delete bibleCache[language];
+        throw error;
+      });
+  }
+
+  return bibleCache[language];
+};
+
+const originalChapterDisplay = showBibleChapter;
+
+showBibleChapter = async function () {
+  const language = activeBible;
+  const content =
+    document.getElementById('bible-content');
+
+  await originalChapterDisplay();
+
+  if (
+    !content?.isConnected ||
+    language !== activeBible
+  ) return;
+
+  const translation = content.querySelector('small');
+
+  if (translation) {
+    translation.textContent =
+      bibleVersions[language].name;
+  }
+
+  decorateVerses();
+};
+
+verseKey = function (p) {
+  const book = document.getElementById('bible-book');
+  const chapter = document.getElementById('bible-chapter');
+  const number = p.querySelector('sup')?.textContent;
+
+  return bibleVersions[activeBible].id +
+    ':' + book.value +
+    ':' + chapter.value +
+    ':' + number;
+};
+
+function installBibleLanguage() {
+  const book = document.getElementById('bible-book');
+
+  if (!book ||
+      document.getElementById('bible-language')) return;
+
+  const select = document.createElement('select');
+
+  select.id = 'bible-language';
+
+  select.style.cssText = `
+    width:100%;
+    padding:14px;
+    margin:12px 0;
+    background:#191919;
+    color:#c9a76a;
+    border:1px solid #665437;
+    border-radius:12px;
+    font-size:16px;
+  `;
+
+  select.innerHTML = `
+    <option value="de">🇩🇪 Deutsch</option>
+    <option value="en">🇬🇧 English</option>
+    <option value="ru">🇷🇺 Русский</option>
+  `;
+
+  select.value = activeBible;
+
+  select.onchange = async () => {
+    closeBibleOverlays();
+
+    activeBible = select.value;
+
+    localStorage.setItem(
+      'gf-bible-language',
+      activeBible
+    );
+
+    await showBibleChapter();
+  };
+
+  book.before(select);
+}
+
+const bibleLanguageObserver =
+  new MutationObserver(installBibleLanguage);
+
+bibleLanguageObserver.observe(document.body, {
+  childList: true,
+  subtree: true
+});
+
+installBibleLanguage();
+
