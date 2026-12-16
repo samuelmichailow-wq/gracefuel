@@ -267,3 +267,222 @@ p {
     font-size: 42px;
   }
 }
+
+/* GRACEFUEL – APP DASHBOARD */
+
+main {
+  max-width: 680px;
+  padding: 18px 16px 120px;
+}
+
+.app-header {
+  padding: 20px 10px 24px;
+}
+
+.app-header h1 {
+  font-size: 40px;
+  letter-spacing: -2.5px;
+}
+
+.app-header small {
+  font-size: 11px;
+  letter-spacing: 2px;
+}
+
+.faith-card {
+  background: linear-gradient(135deg, #211d16, #141414);
+  border: 1px solid #55462e;
+  padding: 20px;
+  border-radius: 22px;
+}
+
+.faith-card p {
+  font-size: 19px;
+  line-height: 1.5;
+  margin: 12px 0;
+}
+
+.faith-caption {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: var(--gold);
+}
+
+.faith-reference {
+  font-size: 12px;
+  color: var(--gold);
+}
+
+.faith-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.faith-actions button {
+  background: transparent;
+  color: var(--gold);
+  border: 0;
+  padding: 8px;
+}
+
+.app-view {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 4px 0;
+}
+
+.dashboard-card {
+  background: #171717;
+  border: 1px solid #2c2c2c;
+  border-radius: 24px;
+  padding: 20px;
+  margin: 12px 0;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+.calorie-ring {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--gold) var(--progress, 0%),
+    #303030 0
+  );
+  display: grid;
+  place-items: center;
+}
+
+.calorie-ring::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  background: #171717;
+}
+
+.calorie-content {
+  position: relative;
+  text-align: center;
+}
+
+.calorie-content strong {
+  display: block;
+  font-size: 24px;
+  letter-spacing: -1px;
+}
+
+.calorie-content small {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.macro-item {
+  margin-bottom: 12px;
+}
+
+.macro-heading {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.macro-item progress {
+  height: 6px;
+}
+
+.primary-action {
+  width: 100%;
+  border-radius: 14px;
+  margin-top: 20px;
+  padding: 15px;
+}
+
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 680px;
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: space-around;
+  gap: 0;
+  background: #121212f5;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 0;
+  border-top: 1px solid #333;
+  border-radius: 0;
+  padding: 8px 4px;
+  padding-bottom: calc(
+    8px + env(safe-area-inset-bottom, 0px)
+  );
+  z-index: 100;
+}
+
+.bottom-nav button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  padding: 8px 2px;
+  font-size: 10px;
+  white-space: normal;
+  background: transparent;
+  color: #999;
+  border: 0;
+}
+
+.bottom-nav button.active {
+  background: transparent;
+  color: var(--gold);
+}
+
+.bottom-nav svg {
+  width: 23px;
+  height: 23px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.profile-menu {
+  display: grid;
+  gap: 10px;
+}
+
+.profile-menu button {
+  text-align: left;
+  background: #202020;
+  color: var(--cream);
+  padding: 16px;
+  border: 1px solid #333;
+}
+
+@media (max-width: 360px) {
+  .dashboard-grid {
+    grid-template-columns: 100px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .bottom-nav button {
+    font-size: 9px;
+  }
+}
