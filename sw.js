@@ -1,6 +1,6 @@
 
 
-const cache = 'gracefuel-v4';
+const cache = 'gracefuel-v5';
 
 const files = [
   './',
