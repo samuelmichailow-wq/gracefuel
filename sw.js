@@ -1,6 +1,6 @@
 
 
-// GraceFuel 94.1 - Service Worker
+// GraceFuel 95.3 - Service Worker
 
 const VERSION = '94.0';
 const CACHE = 'gracefuel-' + VERSION;
