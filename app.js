@@ -992,5 +992,351 @@ render = function () {
 
 render();
 
+import {
+  mealJournalUI
+} from './meal-journal-ui.js';
+
+import {
+  localDate,
+  suggestedMeal,
+  mealLabels,
+  updateMealEntry,
+  validMealDate,
+  mealTypes
+} from './meal-journal.js';
+
+// GraceFuel Version 79 - Meal diary
+
+let diaryDate = localDate();
+let diaryMeal = suggestedMeal();
+let diarySearchOpen = false;
+let diaryGeneration = -1;
+
+const renderBeforeDiary = render;
+
+render = function () {
+  renderBeforeDiary();
+
+  if (
+    diaryGeneration !== authGeneration
+  ) {
+    diaryGeneration = authGeneration;
+    diaryDate = localDate();
+    diaryMeal = suggestedMeal();
+    diarySearchOpen = false;
+  }
+
+  if (page !== 1) {
+    diarySearchOpen = false;
+    return;
+  }
+
+  if (
+    !accountReady ||
+    deleting ||
+    !bibleReady()
+  ) return;
+
+  const root = document.getElementById(
+    'nutrition-root'
+  );
+
+  if (!root) return;
+
+  if (nutritionStop) {
+    nutritionStop();
+    nutritionStop = null;
+  }
+
+  const uid = user?.uid || null;
+  const generation = authGeneration;
+  const session = nutritionSession;
+  const lang = state.lang || 'de';
+
+  const l = mealLabels[lang] ||
+    mealLabels.de;
+
+  const sameAccount = () =>
+    generation === authGeneration &&
+    uid === (user?.uid || null) &&
+    bibleReady();
+
+  const valid = () =>
+    sameAccount() &&
+    root.isConnected &&
+    page === 1 &&
+    session === nutritionSession;
+
+  async function changeDiary(change) {
+    if (!valid()) {
+      throw Error('Account unavailable');
+    }
+
+    if (
+      nutritionWriting ||
+      libraryWriting
+    ) {
+      throw Error('Please wait');
+    }
+
+    nutritionWriting = true;
+    libraryWriting = true;
+
+    try {
+      let next;
+
+      if (uid) {
+        if (
+          !ownerReady() ||
+          !navigator.onLine
+        ) {
+          throw Error(
+            'Verified account and internet required'
+          );
+        }
+
+        const ref = api.doc(
+          api.db,
+          'users',
+          uid
+        );
+
+        await api.runTransaction(
+          api.db,
+          async tx => {
+            if (!valid()) {
+              throw Error('Account changed');
+            }
+
+            const snapshot = await tx.get(ref);
+
+            if (!valid()) {
+              throw Error('Account changed');
+            }
+
+            const remote = snapshot.exists()
+              ? snapshot.data()
+              : state;
+
+            next = change(remote);
+
+            if (Object.keys(next).length) {
+              tx.set(
+                ref,
+                next,
+                { merge: true }
+              );
+            }
+          }
+        );
+
+      } else {
+        next = change(state);
+      }
+
+      if (!sameAccount()) {
+        throw Error('Account changed');
+      }
+
+      Object.assign(state, next);
+
+      localStorage.setItem(
+        'gf-' + (uid || 'guest'),
+        JSON.stringify(state)
+      );
+
+    } finally {
+      nutritionWriting = false;
+      libraryWriting = false;
+    }
+  }
+
+  async function removeEntry(id) {
+    await changeDiary(remote => ({
+      entries: (remote.entries || [])
+        .filter(x => x.id !== id)
+    }));
+  }
+
+  root.replaceChildren();
+
+  if (!diarySearchOpen) {
+    mealJournalUI({
+      root,
+      lang,
+      valid,
+
+      initialDate: diaryDate,
+      initialMeal: diaryMeal,
+
+      get: () => valid()
+        ? state.entries || []
+        : [],
+
+      onSelection: selection => {
+        diaryDate = selection.date;
+        diaryMeal = selection.meal;
+      },
+
+      addFood: selection => {
+        if (!valid()) return;
+
+        diaryDate = selection.date;
+        diaryMeal = selection.meal;
+
+        diarySearchOpen = true;
+
+        render();
+      },
+
+      update: async (id, changes) => {
+        await changeDiary(remote => ({
+          entries: updateMealEntry(
+            remote.entries || [],
+            id,
+            changes
+          )
+        }));
+      },
+
+      remove: removeEntry
+    });
+
+    return;
+  }
+
+  const back = document.createElement(
+    'button'
+  );
+
+  back.type = 'button';
+  back.textContent = '← ' + l[4];
+
+  back.onclick = () => {
+    if (!valid()) return;
+
+    diarySearchOpen = false;
+    render();
+  };
+
+  const heading = document.createElement(
+    'h3'
+  );
+
+  heading.style.color = '#c9a76a';
+
+  heading.textContent =
+    diaryDate + ' · ' +
+    l[mealTypes.indexOf(diaryMeal)];
+
+  const searchRoot =
+    document.createElement('div');
+
+  root.append(
+    back,
+    heading,
+    searchRoot
+  );
+
+  const searchValid = () =>
+    valid() &&
+    searchRoot.isConnected &&
+    diarySearchOpen;
+
+  nutritionStop = nutrition({
+    root: searchRoot,
+    lang,
+    valid: searchValid,
+
+    get: () => [],
+
+    getLibrary: () =>
+      readFoodLibrary(
+        searchValid() ? state : {}
+      ),
+
+    changeLibrary: async (action, food) => {
+      if (!searchValid()) {
+        throw Error('Account unavailable');
+      }
+
+      await changeDiary(remote => ({
+        foodLibrary: updateFoodLibrary(
+          remote,
+          action,
+          food
+        )
+      }));
+    },
+
+    add: async entry => {
+      if (!searchValid()) {
+        throw Error('Account unavailable');
+      }
+
+      const date = diaryDate;
+      const meal = diaryMeal;
+
+      if (
+        !validMealDate(date) ||
+        !mealTypes.includes(meal)
+      ) {
+        throw Error('Invalid meal or date');
+      }
+
+      await changeDiary(remote => {
+        const entries =
+          Array.isArray(remote.entries)
+            ? remote.entries
+            : [];
+
+        if (
+          entries.some(
+            x => x.id === entry.id
+          )
+        ) {
+          return {};
+        }
+
+        const {
+          foodSnapshot,
+          ...savedEntry
+        } = entry;
+
+        const next = {
+          entries: [
+            ...entries,
+            {
+              ...savedEntry,
+              date,
+              meal
+            }
+          ]
+        };
+
+        if (foodSnapshot) {
+          next.foodLibrary =
+            updateFoodLibrary(
+              remote,
+              'recent',
+              foodSnapshot
+            );
+        }
+
+        return next;
+      });
+
+      if (searchValid()) {
+        diarySearchOpen = false;
+        render();
+      }
+    },
+
+    remove: removeEntry
+  });
+};
+
+render();
+
 
 
