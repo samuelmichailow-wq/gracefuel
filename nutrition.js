@@ -593,14 +593,21 @@ export function nutrition({
             date: new Date()
               .toLocaleDateString('sv-SE'),
 
+            
             name: name.value.trim(),
             amount: Number(amount.value),
             amountUnit:
-              basisSelect?.value || 'g',
+              basisSelect?.value ||
+              (food.basis === '100ml'
+                ? 'ml'
+                : 'g'),
+
+            foodSnapshot: snapshot(),
 
             values: calculated,
             source: food.source || 'manual',
             barcode: food.barcode || null
+
           });
 
           if (!alive()) return;
