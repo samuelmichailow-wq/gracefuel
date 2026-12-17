@@ -2349,3 +2349,46 @@ render = function (...args) {
 };
 
 render();
+
+// GraceFuel 96.5 - Registration integration
+
+import {
+  mountRegistration
+} from './registration.js';
+
+const renderBeforeRegistration = render;
+
+render = function (...args) {
+  const result =
+    renderBeforeRegistration.apply(this, args);
+
+  if (
+    page !== 5 ||
+    !accountReady ||
+    deleting ||
+    user ||
+    !api
+  ) return result;
+
+  const root = document.getElementById('view');
+
+  const generation = authGeneration;
+
+  mountRegistration({
+    root,
+    lang: state.lang,
+
+    valid: () =>
+      root.isConnected &&
+      page === 5 &&
+      accountReady &&
+      !deleting &&
+      !user &&
+      !api.auth.currentUser &&
+      authGeneration === generation
+  });
+
+  return result;
+};
+
+render();
