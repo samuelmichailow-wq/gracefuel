@@ -530,3 +530,64 @@ main {
 #view svg {
   max-width: 100%;
 }
+
+/* GraceFuel 92.1 */
+
+.gf-timer-controls {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.gf-timer-controls button {
+  flex: 1;
+  min-width: 0;
+}
+
+.gf-workout-motivation {
+  text-align: center;
+  padding: 18px 12px;
+  border: 1px solid #b99a60;
+  border-radius: 14px;
+  margin: 12px 0;
+}
+
+.gf-workout-motivation strong,
+.gf-workout-motivation a {
+  color: #c9a76a;
+}
+
+.gf-workout-motivation[hidden] {
+  display: none !important;
+}
+
+.gf-training-note {
+  display: block;
+  margin: 8px 0 14px;
+}
+
+.gf-training-note textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.gf-training-extras {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.gf-training-extras label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gf-training-extras input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+}
