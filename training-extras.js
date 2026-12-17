@@ -588,3 +588,55 @@ trainingExtras = function(options) {
 
   return original;
 };
+
+// GraceFuel 94.1 - Simplified training settings
+
+const trainingExtras922 = trainingExtras;
+
+trainingExtras = function(options) {
+
+  const original = trainingExtras922(options);
+
+  const headings = {
+    de:'Trainingseinstellungen',
+    en:'Workout settings',
+    ru:'Настройки тренировки',
+    es:'Ajustes de entrenamiento',
+    fr:'Paramètres d’entraînement',
+    pt:'Configurações de treino'
+  };
+
+  function simplify() {
+
+    const card = options.root()?.querySelector(
+      '.gf-training-extras'
+    );
+
+    if (!card) return;
+
+    card.querySelectorAll(
+      'input[type="url"], button'
+    ).forEach(element=>element.remove());
+
+    const heading = card.querySelector('h3');
+
+    const title =
+      headings[options.get().lang] ||
+      headings.en;
+
+    if (heading && heading.textContent!==title) {
+      heading.textContent = title;
+    }
+  }
+
+  setInterval(simplify,250);
+
+  return {
+    ...original,
+
+    enhance() {
+      original.enhance();
+      simplify();
+    }
+  };
+};
