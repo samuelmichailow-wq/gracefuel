@@ -2392,3 +2392,46 @@ render = function (...args) {
 };
 
 render();
+
+// GraceFuel 96.6 - Privacy integration
+
+import {
+  mountPrivacyConsent
+} from './privacy-consent.js';
+
+const renderBeforePrivacyConsent = render;
+
+render = function (...args) {
+  const result =
+    renderBeforePrivacyConsent.apply(this, args);
+
+  if (
+    page !== 5 ||
+    !accountReady ||
+    deleting ||
+    user ||
+    !api
+  ) return result;
+
+  const root = document.getElementById('view');
+
+  const generation = authGeneration;
+
+  mountPrivacyConsent({
+    root,
+    lang: state.lang,
+
+    valid: () =>
+      !!root?.isConnected &&
+      page === 5 &&
+      accountReady &&
+      !deleting &&
+      !user &&
+      !api.auth.currentUser &&
+      authGeneration === generation
+  });
+
+  return result;
+};
+
+render();
