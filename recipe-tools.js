@@ -302,3 +302,111 @@ export function recipeOnlineTools({
     results
   );
 }
+
+export function recipePortionEditor({
+  root,
+  entry,
+  lang = 'de'
+}) {
+  const l = recipeToolLabels[lang] ||
+    recipeToolLabels.de;
+
+  const box =
+    document.createElement('div');
+
+  box.className = 'faith-card';
+
+  const title =
+    document.createElement('h3');
+
+  title.textContent = l[0];
+
+  const label =
+    document.createElement('label');
+
+  label.textContent = l[1];
+
+  const field =
+    document.createElement('input');
+
+  field.type = 'number';
+  field.min = '0.1';
+  field.step = 'any';
+  field.value = entry.portions;
+
+  const preview =
+    document.createElement('div');
+
+  function refresh() {
+    preview.replaceChildren();
+
+    try {
+      const next = changeRecipePortions(
+        entry,
+        field.value
+      );
+
+      const kcal =
+        document.createElement('p');
+
+      kcal.textContent =
+        next.values.kcal == null
+          ? '— kcal'
+          : next.values.kcal + ' kcal';
+
+      const protein =
+        document.createElement('p');
+
+      protein.textContent =
+        next.values.protein == null
+          ? 'Protein: —'
+          : 'Protein: ' +
+            next.values.protein + ' g';
+
+      preview.append(kcal, protein);
+
+    } catch (error) {
+      preview.textContent = '—';
+    }
+  }
+
+  field.oninput = refresh;
+
+  label.append(field);
+
+  box.append(
+    title,
+    label,
+    preview
+  );
+
+  root.append(box);
+
+  refresh();
+
+  return {
+    getChanges() {
+      if (
+        field.validity.badInput ||
+        !Number.isFinite(
+          Number(field.value)
+        ) ||
+        Number(field.value) < 0.1
+      ) {
+        throw Error('Invalid portions');
+      }
+
+      const next = changeRecipePortions(
+        entry,
+        field.value
+      );
+
+      return {
+        portions: next.portions,
+        values: next.values,
+        recipeServingValues:
+          next.recipeServingValues
+      };
+    }
+  };
+}
