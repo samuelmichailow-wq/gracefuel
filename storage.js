@@ -1,6 +1,7 @@
 
- // GraceFuel Version 91
- // Central storage management
+ 
+// GraceFuel v91.2
+// Central storage management
 
 const managedFields = [
   'lang',
@@ -28,9 +29,9 @@ function equal(a, b) {
     typeof b !== 'object'
   ) return false;
 
-  if (Array.isArray(a) !== Array.isArray(b)) {
-    return false;
-  }
+  if (
+    Array.isArray(a) !== Array.isArray(b)
+  ) return false;
 
   const keys = Object.keys(a);
 
@@ -41,21 +42,33 @@ function equal(a, b) {
     );
 }
 
-export function readLocalState(key, fresh) {
-  try {
-    const raw = JSON.parse(
-      localStorage.getItem(key) || 'null'
+function sizeOf(value) {
+  return new TextEncoder()
+    .encode(JSON.stringify(value)).length;
+}
+
+function checkSize(value) {
+  if (sizeOf(value) > 800000) {
+    throw Error(
+      'Storage limit reached. Export your data before adding more.'
     );
-
-    if (!raw || typeof raw !== 'object') {
-      return fresh();
-    }
-
-    return normalizeState(raw, fresh);
-
-  } catch {
-    return fresh();
   }
+}
+
+function pendingKey(uid) {
+  return 'gf-pending-' + (uid || 'guest');
+}
+
+function snapshotFields(state) {
+  const result = {};
+
+  for (const key of managedFields) {
+    if (state[key] !== undefined) {
+      result[key] = clone(state[key]);
+    }
+  }
+
+  return result;
 }
 
 export function normalizeState(raw, fresh) {
@@ -63,7 +76,12 @@ export function normalizeState(raw, fresh) {
 
   const result = {
     ...defaults,
-    ...raw
+    ...(
+      raw &&
+      typeof raw === 'object' &&
+      !Array.isArray(raw)
+        ? raw : {}
+    )
   };
 
   if (
@@ -88,25 +106,35 @@ export function normalizeState(raw, fresh) {
     typeof result.goals !== 'object' ||
     Array.isArray(result.goals)
   ) {
-    result.goals = defaults.goals;
+    result.goals = clone(defaults.goals);
   }
 
   return result;
+}
+
+export function readLocalState(key, fresh) {
+  try {
+    return normalizeState(
+      JSON.parse(
+        localStorage.getItem(key) || 'null'
+      ),
+      fresh
+    );
+  } catch {
+    return fresh();
+  }
 }
 
 export function initializeStorage(
   state,
   remote = state
 ) {
-  const baseline = {};
-
-  for (const key of managedFields) {
-    baseline[key] = clone(remote[key]);
-  }
-
   sessions.set(state, {
-    baseline,
-    queue: Promise.resolve()
+    baseline: snapshotFields(remote),
+    queue: Promise.resolve(),
+    revision: 0,
+    pending: 0,
+    error: null
   });
 }
 
@@ -117,7 +145,29 @@ export function saveLocalState(state, uid) {
   );
 }
 
-export function saveAccountState({
+export function readPendingStorage(uid) {
+  const raw = localStorage.getItem(
+    pendingKey(uid)
+  );
+
+  return raw ? JSON.parse(raw) : null;
+}
+
+export function clearPendingStorage(uid) {
+  localStorage.removeItem(pendingKey(uid));
+}
+
+export function storageStatus(state) {
+  const session = sessions.get(state);
+
+  return {
+    initialized: Boolean(session),
+    pending: session?.pending || 0,
+    error: session?.error || null
+  };
+}
+
+export async function saveAccountState({
   state,
   uid,
   api,
@@ -126,34 +176,21 @@ export function saveAccountState({
   const session = sessions.get(state);
 
   if (!session) {
-    return Promise.reject(
-      Error('Storage not initialized')
-    );
+    throw Error('Storage not initialized');
   }
 
-  const snapshot = {};
-
-  for (const key of managedFields) {
-    snapshot[key] = clone(state[key]);
+  if (!valid()) {
+    throw Error('Account changed');
   }
+
+  const snapshot = snapshotFields(state);
+  const revision = ++session.revision;
+
+  session.pending++;
 
   async function execute() {
     if (!valid()) {
       throw Error('Account changed');
-    }
-
-    if (!uid) {
-      saveLocalState(state, null);
-
-      session.baseline = snapshot;
-
-      return;
-    }
-
-    if (!navigator.onLine) {
-      throw Error(
-        'Internet connection required to save'
-      );
     }
 
     const changes = {};
@@ -166,12 +203,75 @@ export function saveAccountState({
           session.baseline[key]
         )
       ) {
-        changes[key] = snapshot[key];
+        changes[key] = clone(snapshot[key]);
       }
     }
 
+    if (!uid) {
+      checkSize(state);
+      saveLocalState(state, null);
+
+      session.baseline = snapshot;
+      session.error = null;
+
+      return true;
+    }
+
     if (!Object.keys(changes).length) {
-      return;
+      return true;
+    }
+
+    const existing = readPendingStorage(uid);
+
+    if (existing) {
+      for (const key of Object.keys(
+        existing.changes || {}
+      )) {
+        const previous =
+          existing.baseline?.[key];
+
+        if (
+          !equal(
+            previous,
+            session.baseline[key]
+          ) &&
+          !equal(
+            existing.changes[key],
+            session.baseline[key]
+          )
+        ) {
+          throw Error(
+            'Unresolved local backup. Recovery required.'
+          );
+        }
+      }
+    }
+
+    const pending = {
+      uid,
+      revision,
+      createdAt: new Date().toISOString(),
+      baseline: clone(session.baseline),
+      changes: clone(changes)
+    };
+
+    localStorage.setItem(
+      pendingKey(uid),
+      JSON.stringify(pending)
+    );
+
+    if (!navigator.onLine) {
+      throw Error(
+        'Offline. Changes backed up locally.'
+      );
+    }
+
+    if (
+      !api ||
+      api.auth.currentUser?.uid !== uid ||
+      !api.auth.currentUser?.emailVerified
+    ) {
+      throw Error('Verified account required');
     }
 
     const ref = api.doc(
@@ -209,15 +309,21 @@ export function saveAccountState({
             )
           ) {
             throw Error(
-              'Storage conflict: ' + key +
-              '. Reload before saving again.'
+              'Storage conflict: ' + key
             );
           }
         }
 
-        tx.set(ref, changes, {
-          merge: true
+        checkSize({
+          ...remote,
+          ...changes
         });
+
+        tx.set(
+          ref,
+          changes,
+          { mergeFields: Object.keys(changes) }
+        );
       }
     );
 
@@ -231,13 +337,29 @@ export function saveAccountState({
     }
 
     saveLocalState(state, uid);
+
+    const backup = readPendingStorage(uid);
+
+    if (backup?.revision === revision) {
+      clearPendingStorage(uid);
+    }
+
+    session.error = null;
+
+    return true;
   }
 
-  const operation =
-    session.queue.then(execute);
+  const operation = session.queue
+    .then(execute)
+    .catch(error => {
+      session.error = error.message;
+      throw error;
+    })
+    .finally(() => {
+      session.pending--;
+    });
 
-  session.queue =
-    operation.catch(() => {});
+  session.queue = operation.catch(() => {});
 
   return operation;
 }
@@ -248,4 +370,6 @@ export async function waitForStorage(state) {
   if (session) {
     await session.queue;
   }
+
+  return storageStatus(state);
 }
