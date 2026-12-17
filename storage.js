@@ -373,3 +373,141 @@ export async function waitForStorage(state) {
 
   return storageStatus(state);
 }
+
+// GraceFuel 91.4 - Backup recovery
+
+export async function recoverPendingStorage({
+  state,
+  uid,
+  api,
+  valid
+}) {
+  if (!uid || !valid()) {
+    throw Error('Account unavailable');
+  }
+
+  if (!navigator.onLine) {
+    throw Error('Internet connection required');
+  }
+
+  const session = sessions.get(state);
+
+  if (!session) {
+    throw Error('Storage not initialized');
+  }
+
+  if (session.pending) {
+    throw Error('Please wait');
+  }
+
+  const backup = readPendingStorage(uid);
+
+  if (!backup) return false;
+
+  if (backup.uid !== uid) {
+    throw Error('Invalid backup account');
+  }
+
+  const changes = backup.changes;
+
+  if (
+    !changes ||
+    typeof changes !== 'object' ||
+    Array.isArray(changes)
+  ) {
+    throw Error('Invalid backup');
+  }
+
+  const keys = Object.keys(changes);
+
+  if (
+    !keys.length ||
+    keys.some(key => !managedFields.includes(key))
+  ) {
+    throw Error('Invalid backup fields');
+  }
+
+  for (const key of keys) {
+    if (
+      !equal(state[key], session.baseline[key]) &&
+      !equal(state[key], changes[key])
+    ) {
+      throw Error('New local changes exist');
+    }
+  }
+
+  const ref = api.doc(api.db, 'users', uid);
+
+  session.pending++;
+
+  const operation = session.queue.then(async () => {
+    if (!valid()) {
+      throw Error('Account changed');
+    }
+
+    await api.runTransaction(api.db, async tx => {
+      if (!valid()) {
+        throw Error('Account changed');
+      }
+
+      const snap = await tx.get(ref);
+
+      if (!valid()) {
+        throw Error('Account changed');
+      }
+
+      const remote = snap.exists()
+        ? snap.data()
+        : {};
+
+      for (const key of keys) {
+        if (
+          !equal(remote[key], backup.baseline?.[key]) &&
+          !equal(remote[key], changes[key])
+        ) {
+          throw Error('Recovery conflict: ' + key);
+        }
+      }
+
+      checkSize({
+        ...remote,
+        ...changes
+      });
+
+      tx.set(ref, changes, {
+        mergeFields: keys
+      });
+    });
+
+    if (!valid()) {
+      throw Error('Account changed');
+    }
+
+    for (const key of keys) {
+      if (
+        equal(state[key], session.baseline[key]) ||
+        equal(state[key], changes[key])
+      ) {
+        state[key] = clone(changes[key]);
+      }
+
+      session.baseline[key] = clone(changes[key]);
+    }
+
+    saveLocalState(state, uid);
+
+    if (equal(readPendingStorage(uid), backup)) {
+      clearPendingStorage(uid);
+    }
+
+    session.error = null;
+
+    return true;
+  }).finally(() => {
+    session.pending--;
+  });
+
+  session.queue = operation.catch(() => {});
+
+  return operation;
+}
