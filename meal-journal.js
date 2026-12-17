@@ -339,3 +339,100 @@ export function updateMealEntry(
       : entry
   );
 }
+
+import {
+  foodMetrics
+} from './food-database.js';
+
+export function updateFullMealEntry(
+  entries,
+  id,
+  changes
+) {
+  const updated = updateMealEntry(
+    entries,
+    id,
+    changes
+  );
+
+  return updated.map(entry => {
+    if (entry.id !== id) {
+      return entry;
+    }
+
+    const next = { ...entry };
+
+    if (changes.amount !== undefined) {
+      const amount = Number(
+        changes.amount
+      );
+
+      if (
+        !Number.isFinite(amount) ||
+        amount <= 0
+      ) {
+        throw Error('Invalid amount');
+      }
+
+      if (
+        !['g', 'ml'].includes(
+          changes.amountUnit
+        )
+      ) {
+        throw Error('Invalid unit');
+      }
+
+      next.amount = amount;
+      next.amountUnit =
+        changes.amountUnit;
+    }
+
+    if (changes.values) {
+      const values = {
+        ...entry.values
+      };
+
+      for (const key of foodMetrics) {
+        if (
+          !Object.prototype.hasOwnProperty.call(
+            changes.values,
+            key
+          )
+        ) continue;
+
+        const value = changes.values[key];
+
+        if (value === null) {
+          values[key] = null;
+          continue;
+        }
+
+        if (
+          typeof value !== 'number' ||
+          !Number.isFinite(value) ||
+          value < 0
+        ) {
+          throw Error(
+            'Invalid nutrition value'
+          );
+        }
+
+        values[key] = value;
+      }
+
+      if (
+        foodMetrics.every(
+          key => values[key] == null
+        )
+      ) {
+        throw Error(
+          'Nutrition values required'
+        );
+      }
+
+      next.values = values;
+    }
+
+    return next;
+  });
+}
