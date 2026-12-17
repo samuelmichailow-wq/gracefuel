@@ -503,3 +503,88 @@ setInterval(()=>{
 return {enhance};
 
 }
+
+// GraceFuel 92.2 - Sound test
+
+const trainingExtras92 = trainingExtras;
+
+trainingExtras = function(options) {
+  const original = trainingExtras92(options);
+
+  let audioContext = null;
+
+  async function playSignal() {
+    try {
+      const Audio = window.AudioContext ||
+        window.webkitAudioContext;
+
+      audioContext ??= new Audio();
+
+      await audioContext.resume();
+
+      const start = audioContext.currentTime;
+
+      for (let i = 0; i < 3; i++) {
+        const oscillator =
+          audioContext.createOscillator();
+
+        const gain =
+          audioContext.createGain();
+
+        const time = start + i * 0.35;
+
+        oscillator.type = 'sine';
+        oscillator.frequency.value = 950;
+
+        gain.gain.setValueAtTime(0.5,time);
+
+        gain.gain.exponentialRampToValueAtTime(
+          0.001,time + 0.25
+        );
+
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+
+        oscillator.start(time);
+        oscillator.stop(time + 0.3);
+      }
+    } catch (error) {
+      alert(error.message);
+    }
+  }
+
+  function enhanceSound() {
+    const card = options.root()?.querySelector(
+      '.gf-training-extras'
+    );
+
+    if (!card || card.querySelector(
+      '.gf-sound-test'
+    )) return;
+
+    const button = document.createElement('button');
+
+    const labels = {
+      de: '🔊 Signalton testen',
+      en: '🔊 Test sound',
+      ru: '🔊 Проверить звук',
+      es: '🔊 Probar sonido',
+      fr: '🔊 Tester le son',
+      pt: '🔊 Testar som'
+    };
+
+    button.type = 'button';
+    button.className = 'gf-sound-test';
+
+    button.textContent =
+      labels[options.get().lang] || labels.en;
+
+    button.onclick = playSignal;
+
+    card.append(button);
+  }
+
+  setInterval(enhanceSound,500);
+
+  return original;
+};
