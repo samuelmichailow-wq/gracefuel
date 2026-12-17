@@ -96,6 +96,33 @@ if (api.auth.currentUser?.uid !== uid) {
   throw Error('Account changed');
 }
 
+// GraceFuel 97.3 - Delete privacy record
+
+if (api.auth.currentUser?.uid !== uid) {
+  throw new Error('Account changed');
+}
+
+const privacyRef = api.doc(
+  api.db,
+  'privacyConsents',
+  uid
+);
+
+await api.deleteDoc(privacyRef);
+
+const remainingPrivacy =
+  await api.getDocFromServer(privacyRef);
+
+if (remainingPrivacy.exists()) {
+  throw new Error(
+    'Privacy record deletion not confirmed'
+  );
+}
+
+if (api.auth.currentUser?.uid !== uid) {
+  throw new Error('Account changed');
+}
+
     await api.deleteUser(account);
     render();
     msg(state.lang==='de'?'Konto und Cloud-Daten gelöscht.':'Account and cloud data deleted.');
