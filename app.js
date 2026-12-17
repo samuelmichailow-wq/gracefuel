@@ -1642,5 +1642,66 @@ render = function () {
 
 render();
 
+import {
+  nutritionStatsUI
+} from './nutrition-stats-ui.js';
+
+// GraceFuel Version 89 Integration
+
+const renderBeforeNutritionStats = render;
+
+render = function () {
+  renderBeforeNutritionStats();
+
+  if (page !== 3) return;
+
+  if (
+    !accountReady ||
+    deleting ||
+    !bibleReady()
+  ) return;
+
+  const view =
+    document.getElementById('view');
+
+  if (!view) return;
+
+  const generation = authGeneration;
+
+  const uid = user?.uid || null;
+
+  view.replaceChildren();
+
+  const statsRoot =
+    document.createElement('div');
+
+  statsRoot.id = 'nutrition-stats-root';
+
+  view.append(statsRoot);
+
+  const valid = () =>
+    statsRoot.isConnected &&
+    page === 3 &&
+    accountReady &&
+    !deleting &&
+    generation === authGeneration &&
+    uid === (user?.uid || null) &&
+    bibleReady();
+
+  nutritionStatsUI({
+    root: statsRoot,
+
+    lang: state.lang || 'de',
+
+    get: () => valid()
+      ? state
+      : {},
+
+    valid
+  });
+};
+
+render();
+
 
 
