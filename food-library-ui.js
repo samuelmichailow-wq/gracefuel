@@ -286,3 +286,254 @@ export function createFoodSnapshot({
     estimated: food.estimated === true
   });
 }
+
+import {
+  foodQuality
+} from './food-database.js';
+
+// GraceFuel Version 90.2
+
+export const qualityLabels = {
+  de: {
+    estimated: 'Geschätzte Referenzwerte',
+    external: 'Übernommene Produktdaten',
+    manual: 'Eigene Angaben',
+    modified: 'Manuell veränderte Angaben',
+    source: 'Quelle',
+    check: 'Mit der Verpackung abgleichen',
+    missing: 'Nährwerte teilweise unbekannt'
+  },
+  en: {
+    estimated: 'Estimated reference values',
+    external: 'Imported product data',
+    manual: 'Manual entry',
+    modified: 'Manually modified data',
+    source: 'Source',
+    check: 'Check the product packaging',
+    missing: 'Some nutrients are unknown'
+  },
+  ru: {
+    estimated: 'Приблизительные значения',
+    external: 'Данные из базы продуктов',
+    manual: 'Собственные данные',
+    modified: 'Изменённые вручную данные',
+    source: 'Источник',
+    check: 'Сверьте данные с упаковкой',
+    missing: 'Некоторые значения неизвестны'
+  },
+  es: {
+    estimated: 'Valores aproximados',
+    external: 'Datos importados',
+    manual: 'Datos propios',
+    modified: 'Datos modificados',
+    source: 'Fuente',
+    check: 'Comprobar el envase',
+    missing: 'Algunos nutrientes desconocidos'
+  },
+  fr: {
+    estimated: 'Valeurs approximatives',
+    external: 'Données importées',
+    manual: 'Saisie manuelle',
+    modified: 'Données modifiées',
+    source: 'Source',
+    check: 'Vérifier sur l’emballage',
+    missing: 'Certaines valeurs sont inconnues'
+  },
+  pt: {
+    estimated: 'Valores aproximados',
+    external: 'Dados importados',
+    manual: 'Dados próprios',
+    modified: 'Dados modificados',
+    source: 'Fonte',
+    check: 'Verificar a embalagem',
+    missing: 'Alguns nutrientes desconhecidos'
+  }
+};
+
+export function foodQualityInfo(
+  food,
+  lang = 'de'
+) {
+  const t =
+    qualityLabels[lang] ||
+    qualityLabels.de;
+
+  const quality = foodQuality(food);
+
+  const box =
+    document.createElement('div');
+
+  box.style.cssText = `
+    padding:10px;
+    margin:8px 0;
+    border-left:2px solid #c9a76a;
+    color:#b9b3a8;
+    font-size:13px;
+    overflow-wrap:anywhere;
+  `;
+
+  function line(text) {
+    const node =
+      document.createElement('div');
+
+    node.textContent = text;
+    node.style.margin = '4px 0';
+
+    box.append(node);
+  }
+
+  line(t[quality]);
+
+  if (
+    food.estimated &&
+    quality !== 'estimated'
+  ) {
+    line(t.estimated);
+  }
+
+  const source =
+    food.originalSource ||
+    food.source;
+
+  if (source === 'Open Food Facts') {
+    line(t.source + ': Open Food Facts');
+    line(t.check);
+
+    try {
+      const url = new URL(
+        food.sourceUrl || ''
+      );
+
+      if (
+        url.protocol === 'https:' &&
+        (
+          url.hostname === 'openfoodfacts.org' ||
+          url.hostname.endsWith(
+            '.openfoodfacts.org'
+          )
+        )
+      ) {
+        const link =
+          document.createElement('a');
+
+        link.textContent =
+          'Open Food Facts';
+
+        link.href = url.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.style.color = '#c9a76a';
+
+        box.append(link);
+      }
+    } catch {}
+  }
+
+  if (
+    foodMetrics.some(
+      key => food.nutrients?.[key] == null
+    )
+  ) {
+    line(t.missing);
+  }
+
+  return box;
+}
+
+createFoodSnapshot = function ({
+  food,
+  name,
+  fields,
+  amountUnit = 'g',
+  custom = false
+}) {
+  const nutrients = {};
+
+  for (const key of foodMetrics) {
+    const field = fields[key];
+
+    if (field?.validity?.badInput) {
+      throw Error('Invalid nutrition value');
+    }
+
+    const raw = field?.value?.trim();
+
+    if (raw == null || raw === '') {
+      nutrients[key] = null;
+      continue;
+    }
+
+    const value = Number(raw);
+
+    if (
+      !Number.isFinite(value) ||
+      value < 0
+    ) {
+      throw Error('Invalid nutrition value');
+    }
+
+    nutrients[key] = value;
+  }
+
+  const basis = amountUnit === 'ml'
+    ? '100ml'
+    : '100g';
+
+  const changed =
+    name.trim() !== food.name ||
+    foodMetrics.some(
+      key =>
+        (food.nutrients?.[key] ?? null) !==
+        nutrients[key]
+    ) ||
+    (
+      ['100g', '100ml'].includes(food.basis) &&
+      food.basis !== basis
+    );
+
+  const originalSource =
+    food.originalSource ||
+    food.source ||
+    'manual';
+
+  const modified =
+    food.modified === true ||
+    food.quality === 'modified' ||
+    (
+      changed &&
+      originalSource !== 'manual'
+    );
+
+  const quality = modified
+    ? 'modified'
+    : foodQuality(food);
+
+  const ownId = String(
+    food.id || ''
+  ).startsWith('custom-');
+
+  const id =
+    !food.id ||
+    (custom && !ownId) ||
+    (changed && !ownId)
+      ? 'custom-' + crypto.randomUUID()
+      : food.id;
+
+  return normalizeFood({
+    ...food,
+    id,
+    name,
+    nutrients,
+    basis,
+    quality,
+    modified,
+    originalSource,
+    verified: false,
+
+    source: modified
+      ? 'manual'
+      : food.source || 'manual',
+
+    estimated: food.estimated === true
+  });
+};
