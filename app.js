@@ -56,6 +56,46 @@ document.addEventListener('click',async e=>{let b=e.target.closest('button');if(
     localStorage.removeItem('gf-pending-'+account.uid);
     state=fresh();
     tr.reset();
+    
+// GraceFuel 95.6 - Delete personal reports
+
+const reportsRef = api.collection(
+  api.db,
+  'devotionalReports'
+);
+
+const ownReports = api.query(
+  reportsRef,
+  api.where('uid', '==', uid),
+  api.limit(400)
+);
+
+while (true) {
+  const snapshot =
+    await api.getDocsFromServer(ownReports);
+
+  if (snapshot.empty) break;
+
+  const batch = api.writeBatch(api.db);
+
+  snapshot.docs.forEach(item => {
+    batch.delete(item.ref);
+  });
+
+  await batch.commit();
+}
+
+const remainingReports =
+  await api.getDocsFromServer(ownReports);
+
+if (!remainingReports.empty) {
+  throw Error('Report deletion not confirmed');
+}
+
+if (api.auth.currentUser?.uid !== uid) {
+  throw Error('Account changed');
+}
+
     await api.deleteUser(account);
     render();
     msg(state.lang==='de'?'Konto und Cloud-Daten gelöscht.':'Account and cloud data deleted.');
