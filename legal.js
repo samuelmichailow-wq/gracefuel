@@ -1,5 +1,13 @@
 
-// GraceFuel 96.2 - Legal interface
+
+// GraceFuel 96.9 - Legal interface
+
+import { legalContent } from './legal-content.js';
+
+import {
+  legalConfig,
+  legalStatus
+} from './legal-config.js';
 
 const legalLabels = {
   de: [
@@ -9,7 +17,8 @@ const legalLabels = {
     'Nutzungsbedingungen',
     'Kontakt & Support',
     'Zurück',
-    'Dieser Bereich befindet sich in Vorbereitung.'
+    'Entwurf – noch nicht rechtlich geprüft.',
+    'Dieser Text ist derzeit nur auf Deutsch verfügbar.'
   ],
   en: [
     'Legal',
@@ -18,7 +27,8 @@ const legalLabels = {
     'Terms of use',
     'Contact & support',
     'Back',
-    'This section is under preparation.'
+    'Draft – not yet legally reviewed.',
+    'This text is currently only available in German.'
   ],
   ru: [
     'Правовая информация',
@@ -27,7 +37,8 @@ const legalLabels = {
     'Условия использования',
     'Контакты и поддержка',
     'Назад',
-    'Этот раздел находится в разработке.'
+    'Проект – юридическая проверка ещё не проведена.',
+    'Этот текст пока доступен только на немецком языке.'
   ],
   es: [
     'Información legal',
@@ -36,7 +47,8 @@ const legalLabels = {
     'Condiciones de uso',
     'Contacto y soporte',
     'Volver',
-    'Esta sección está en preparación.'
+    'Borrador – pendiente de revisión legal.',
+    'Este texto solo está disponible en alemán.'
   ],
   fr: [
     'Informations légales',
@@ -45,7 +57,8 @@ const legalLabels = {
     'Conditions d’utilisation',
     'Contact et assistance',
     'Retour',
-    'Cette section est en préparation.'
+    'Projet – en attente de validation juridique.',
+    'Ce texte est actuellement disponible uniquement en allemand.'
   ],
   pt: [
     'Informações legais',
@@ -54,9 +67,17 @@ const legalLabels = {
     'Termos de utilização',
     'Contato e suporte',
     'Voltar',
-    'Esta seção está em preparação.'
+    'Rascunho – revisão jurídica pendente.',
+    'Este texto está disponível apenas em alemão.'
   ]
 };
+
+const legalPages = [
+  'privacy',
+  'imprint',
+  'terms',
+  'support'
+];
 
 export function mountLegal({
   root,
@@ -67,12 +88,20 @@ export function mountLegal({
 
   if (root.querySelector('#gf-legal')) return;
 
-  const l = legalLabels[lang] || legalLabels.en;
+  const l = legalLabels[lang] ||
+    legalLabels.en;
 
   const card = document.createElement('section');
 
   card.id = 'gf-legal';
   card.className = 'faith-card';
+
+  card.style.cssText = `
+    width:100%;
+    min-width:0;
+    box-sizing:border-box;
+    overflow-wrap:anywhere;
+  `;
 
   function createButton(label, action) {
     const button = document.createElement('button');
@@ -93,6 +122,7 @@ export function mountLegal({
     `;
 
     button.onclick = event => {
+      event.preventDefault();
       event.stopPropagation();
 
       if (valid()) action();
@@ -101,23 +131,91 @@ export function mountLegal({
     return button;
   }
 
+  function addParagraph(text, muted = false) {
+    const p = document.createElement('p');
+
+    p.textContent = text;
+
+    p.style.cssText = `
+      font-size:14px;
+      line-height:1.65;
+      margin:10px 0;
+      color:${muted ? '#aaa' : '#e8dfce'};
+      white-space:pre-wrap;
+    `;
+
+    card.append(p);
+  }
+
+  function addHeading(text) {
+    const heading = document.createElement('h3');
+
+    heading.textContent = text;
+
+    heading.style.cssText = `
+      color:#c9a76a;
+      margin:18px 0 10px;
+    `;
+
+    card.append(heading);
+  }
+
   function showPage(index) {
     if (!valid()) return;
 
     card.replaceChildren();
 
-    const title = document.createElement('h3');
-    title.textContent = l[index];
-    title.style.color = '#c9a76a';
-
-    const info = document.createElement('p');
-    info.textContent = l[6];
-
     card.append(
-      createButton('← ' + l[5], showMenu),
-      title,
-      info
+      createButton('← ' + l[5], showMenu)
     );
+
+    addHeading(l[index + 1]);
+
+    if (!legalStatus().ready) {
+      addParagraph(l[6], true);
+    }
+
+    const key = legalPages[index];
+
+    const translated =
+      legalContent[lang]?.[key];
+
+    const content =
+      translated ||
+      legalContent.de?.[key] ||
+      [];
+
+    if (!translated && lang !== 'de') {
+      addParagraph(l[7], true);
+    }
+
+    for (const paragraph of content) {
+      if (/^\d+\.\s/.test(paragraph)) {
+        addHeading(paragraph);
+      } else {
+        addParagraph(paragraph);
+      }
+    }
+
+    if (
+      key === 'support' &&
+      legalConfig.email.trim()
+    ) {
+      const link = document.createElement('a');
+
+      link.href = 'mailto:' +
+        legalConfig.email.trim();
+
+      link.textContent = legalConfig.email;
+
+      link.style.color = '#c9a76a';
+
+      card.append(link);
+    }
+
+    card.scrollIntoView({
+      block: 'start'
+    });
   }
 
   function showMenu() {
@@ -125,20 +223,19 @@ export function mountLegal({
 
     card.replaceChildren();
 
-    const title = document.createElement('h3');
+    addHeading(l[0]);
 
-    title.textContent = l[0];
-    title.style.color = '#c9a76a';
-
-    card.append(title);
-
-    for (let i = 1; i <= 4; i++) {
+    legalPages.forEach((key, index) => {
       card.append(
-        createButton(l[i] + ' ›', () => showPage(i))
+        createButton(
+          l[index + 1] + ' ›',
+          () => showPage(index)
+        )
       );
-    }
+    });
   }
 
   root.append(card);
+
   showMenu();
 }
