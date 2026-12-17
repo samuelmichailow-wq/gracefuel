@@ -1,4 +1,15 @@
 
+
+import {
+  foodMetrics
+} from './food-database.js';
+
+import {
+  changeRecipePortions
+} from './recipe-tools.js';
+
+// GraceFuel Version 87
+
 export const mealTypes = [
   'breakfast',
   'lunch',
@@ -111,9 +122,7 @@ export const mealLabels = {
   ]
 };
 
-export function localDate() {
-  const d = new Date();
-
+function formatDate(d) {
   return [
     d.getFullYear(),
     String(d.getMonth() + 1)
@@ -121,6 +130,10 @@ export function localDate() {
     String(d.getDate())
       .padStart(2, '0')
   ].join('-');
+}
+
+export function localDate() {
+  return formatDate(new Date());
 }
 
 export function validMealDate(value) {
@@ -135,19 +148,8 @@ export function validMealDate(value) {
     value + 'T12:00:00'
   );
 
-  if (!Number.isFinite(d.getTime())) {
-    return false;
-  }
-
-  const actual = [
-    d.getFullYear(),
-    String(d.getMonth() + 1)
-      .padStart(2, '0'),
-    String(d.getDate())
-      .padStart(2, '0')
-  ].join('-');
-
-  return actual === value &&
+  return Number.isFinite(d.getTime()) &&
+    formatDate(d) === value &&
     value <= localDate();
 }
 
@@ -162,13 +164,7 @@ export function shiftMealDate(date, offset) {
 
   d.setDate(d.getDate() + offset);
 
-  const next = [
-    d.getFullYear(),
-    String(d.getMonth() + 1)
-      .padStart(2, '0'),
-    String(d.getDate())
-      .padStart(2, '0')
-  ].join('-');
+  const next = formatDate(d);
 
   return next > localDate()
     ? localDate()
@@ -195,17 +191,10 @@ export function entriesForDate(
 }
 
 export function isFoodEntry(entry) {
-  const values = entry.values || {};
-
-  return [
-    'kcal',
-    'protein',
-    'carbs',
-    'fat',
-    'sugar',
-    'fiber',
-    'salt'
-  ].some(key => values[key] != null);
+  return entry.source === 'recipe' ||
+    foodMetrics.some(
+      key => entry.values?.[key] != null
+    );
 }
 
 export function groupMeals(entries, date) {
@@ -245,13 +234,7 @@ export function mealTotals(entries) {
   const result = {};
 
   const metrics = [
-    'kcal',
-    'protein',
-    'carbs',
-    'fat',
-    'sugar',
-    'fiber',
-    'salt',
+    ...foodMetrics,
     'water',
     'creatine',
     'weight'
@@ -309,6 +292,14 @@ export function updateMealEntry(
     current.meal ??
     'unassigned';
 
+  const name = String(
+    changes.name ?? current.name
+  ).trim().slice(0, 200);
+
+  if (!name) {
+    throw Error('Name required');
+  }
+
   if (!validMealDate(date)) {
     throw Error('Invalid date');
   }
@@ -320,52 +311,40 @@ export function updateMealEntry(
     throw Error('Invalid meal');
   }
 
-  const name = String(
-    changes.name ?? current.name
-  ).trim().slice(0, 200);
+  let next = {
+    ...current,
+    name,
+    date,
+    meal
+  };
 
-  if (!name) {
-    throw Error('Name required');
-  }
+  // Recipe portions
 
-  return entries.map(entry =>
-    entry.id === id
-      ? {
-          ...entry,
-          name,
-          date,
-          meal
-        }
-      : entry
-  );
-}
+  if (current.source === 'recipe') {
+    if (changes.portions !== undefined) {
+      const portions =
+        Number(changes.portions);
 
-import {
-  foodMetrics
-} from './food-database.js';
+      if (
+        !Number.isFinite(portions) ||
+        portions < 0.1
+      ) {
+        throw Error('Invalid portions');
+      }
 
-export function updateFullMealEntry(
-  entries,
-  id,
-  changes
-) {
-  const updated = updateMealEntry(
-    entries,
-    id,
-    changes
-  );
-
-  return updated.map(entry => {
-    if (entry.id !== id) {
-      return entry;
+      next = changeRecipePortions(
+        next,
+        portions
+      );
     }
 
-    const next = { ...entry };
+  } else {
+
+    // Regular food amounts
 
     if (changes.amount !== undefined) {
-      const amount = Number(
-        changes.amount
-      );
+      const amount =
+        Number(changes.amount);
 
       if (
         !Number.isFinite(amount) ||
@@ -387,113 +366,14 @@ export function updateFullMealEntry(
         changes.amountUnit;
     }
 
+    // Regular food nutrition values
+
     if (changes.values) {
       const values = {
-        ...entry.values
+        ...current.values
       };
 
       for (const key of foodMetrics) {
-        if (
-          !Object.prototype.hasOwnProperty.call(
-            changes.values,
-            key
-          )
-        ) continue;
-
-        const value = changes.values[key];
-
-        if (value === null) {
-          values[key] = null;
-          continue;
-        }
-
-        if (
-          typeof value !== 'number' ||
-          !Number.isFinite(value) ||
-          value < 0
-        ) {
-          throw Error(
-            'Invalid nutrition value'
-          );
-        }
-
-        values[key] = value;
-      }
-
-      if (
-        foodMetrics.every(
-          key => values[key] == null
-        )
-      ) {
-        throw Error(
-          'Nutrition values required'
-        );
-      }
-
-      next.values = values;
-    }
-
-    return next;
-  });
-const originalMealUpdate = updateMealEntry;
-
-updateMealEntry = function (
-  entries,
-  id,
-  changes
-) {
-  const updated = originalMealUpdate(
-    entries,
-    id,
-    changes
-  );
-
-  return updated.map(entry => {
-    if (entry.id !== id) {
-      return entry;
-    }
-
-    const next = { ...entry };
-
-    if (changes.amount !== undefined) {
-      const amount = Number(
-        changes.amount
-      );
-
-      if (
-        !Number.isFinite(amount) ||
-        amount <= 0
-      ) {
-        throw Error('Invalid amount');
-      }
-
-      if (
-        !['g', 'ml'].includes(
-          changes.amountUnit
-        )
-      ) {
-        throw Error('Invalid unit');
-      }
-
-      next.amount = amount;
-      next.amountUnit =
-        changes.amountUnit;
-    }
-
-    if (changes.values) {
-      const values = {
-        ...entry.values
-      };
-
-      for (const key of [
-        'kcal',
-        'protein',
-        'carbs',
-        'fat',
-        'sugar',
-        'fiber',
-        'salt'
-      ]) {
         if (
           !Object.prototype.hasOwnProperty.call(
             changes.values,
@@ -519,11 +399,37 @@ updateMealEntry = function (
         values[key] = value;
       }
 
+      if (
+        foodMetrics.every(
+          key => values[key] == null
+        )
+      ) {
+        throw Error(
+          'Nutrition values required'
+        );
+      }
+
       next.values = values;
     }
+  }
 
-    return next;
-  });
-};
+  return entries.map(entry =>
+    entry.id === id
+      ? next
+      : entry
+  );
+}
 
+// Compatibility with previous versions
+
+export function updateFullMealEntry(
+  entries,
+  id,
+  changes
+) {
+  return updateMealEntry(
+    entries,
+    id,
+    changes
+  );
 }
