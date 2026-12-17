@@ -2009,3 +2009,144 @@ render = function(...args) {
 };
 
 mountPersonalExport();
+
+// GraceFuel 95.4 - Account deletion protection
+
+document.addEventListener('click', async event => {
+  const button = event.target.closest('#deleteAccount');
+
+  if (!button) return;
+
+  event.preventDefault();
+  event.stopImmediatePropagation();
+
+  if (deleting || !ownerReady()) return;
+
+  const account = api.auth.currentUser;
+  const uid = account.uid;
+  const current = state;
+
+  if (!confirm(t(18) + '?')) return;
+
+  const password = prompt(t(13));
+
+  if (!password) return;
+
+  deleting = true;
+  button.disabled = true;
+
+  let locked = false;
+
+  try {
+    await api.reauthenticateWithCredential(
+      account,
+      api.EmailAuthProvider.credential(
+        account.email,
+        password
+      )
+    );
+
+    await account.reload();
+    await account.getIdToken(true);
+
+    if (api.auth.currentUser?.uid !== uid) {
+      throw Error('Account changed');
+    }
+
+    stopPrayers();
+    stopNutrition();
+    closeBibleOverlays();
+
+    const lockRef = api.doc(
+      api.db, 'accountDeletions', uid
+    );
+
+    await api.runTransaction(api.db, async tx => {
+      const snapshot = await tx.get(lockRef);
+
+      if (!snapshot.exists()) {
+        tx.set(lockRef, {
+          createdAt: api.serverTimestamp()
+        });
+      }
+    });
+
+    locked = true;
+
+    await waitForStorage(current);
+    await api.waitForPendingWrites(api.db);
+
+    const prayersRef = api.collection(
+      api.db, 'users', uid, 'prayers'
+    );
+
+    while (true) {
+      const snapshot = await api.getDocsFromServer(
+        api.query(prayersRef, api.limit(400))
+      );
+
+      if (snapshot.empty) break;
+
+      const batch = api.writeBatch(api.db);
+
+      snapshot.docs.forEach(item => {
+        batch.delete(item.ref);
+      });
+
+      await batch.commit();
+    }
+
+    const userRef = api.doc(
+      api.db, 'users', uid
+    );
+
+    await api.deleteDoc(userRef);
+
+    const [remainingData, remainingPrayers] =
+      await Promise.all([
+        api.getDocFromServer(userRef),
+        api.getDocsFromServer(
+          api.query(prayersRef, api.limit(1))
+        )
+      ]);
+
+    if (
+      remainingData.exists() ||
+      !remainingPrayers.empty
+    ) {
+      throw Error('Deletion not confirmed');
+    }
+
+    await api.deleteUser(account);
+
+    localStorage.removeItem('gf-' + uid);
+    localStorage.removeItem('gf-pending-' + uid);
+
+    state = fresh();
+    initializeStorage(state);
+
+    tr.reset();
+    page = 5;
+
+    alert('✓ ' + t(18));
+
+  } catch (error) {
+    console.error(error);
+
+    if (locked) {
+      alert(
+        state.lang === 'de'
+          ? 'Löschung unterbrochen. Bitte starte die Kontolöschung erneut. Weitere Cloud-Speichervorgänge sind gesperrt.'
+          : 'Deletion interrupted. Please retry account deletion. Cloud writes are blocked.'
+      );
+    } else {
+      alert(error.message);
+    }
+
+  } finally {
+    deleting = false;
+    button.disabled = false;
+    render();
+  }
+
+}, true);
