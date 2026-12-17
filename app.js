@@ -1740,3 +1740,117 @@ render = function () {
 };
 
 render();
+
+// GraceFuel 91.4 - Recovery interface
+
+import {
+  readPendingStorage,
+  recoverPendingStorage
+} from './storage.js';
+
+const recoveryLabels = {
+  de: [
+    'Ungespeicherte Daten',
+    'Gesicherte Änderungen wiederherstellen',
+    'Daten wiederhergestellt.'
+  ],
+  en: [
+    'Unsaved data',
+    'Recover saved changes',
+    'Data recovered.'
+  ],
+  ru: [
+    'Несохранённые данные',
+    'Восстановить изменения',
+    'Данные восстановлены.'
+  ],
+  es: [
+    'Datos sin guardar',
+    'Recuperar cambios',
+    'Datos recuperados.'
+  ],
+  fr: [
+    'Données non enregistrées',
+    'Restaurer les modifications',
+    'Données restaurées.'
+  ],
+  pt: [
+    'Dados não salvos',
+    'Recuperar alterações',
+    'Dados recuperados.'
+  ]
+};
+
+const renderBeforeRecovery = render;
+
+render = function () {
+  renderBeforeRecovery();
+
+  if (page !== 7 || !ownerReady()) return;
+
+  const uid = user.uid;
+  const generation = authGeneration;
+  const current = state;
+
+  let backup;
+
+  try {
+    backup = readPendingStorage(uid);
+  } catch (error) {
+    msg(error.message);
+    return;
+  }
+
+  if (!backup) return;
+
+  const l = recoveryLabels[state.lang]
+    || recoveryLabels.de;
+
+  const view = document.getElementById('view');
+
+  const card = document.createElement('div');
+  card.className = 'faith-card';
+
+  const title = document.createElement('h3');
+  title.textContent = l[0];
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'primary-action';
+  button.textContent = l[1];
+
+  const valid = () =>
+    ownerReady() &&
+    user.uid === uid &&
+    authGeneration === generation &&
+    state === current;
+
+  button.onclick = async () => {
+    if (!valid()) return;
+
+    button.disabled = true;
+
+    try {
+      await recoverPendingStorage({
+        state: current,
+        uid,
+        api,
+        valid
+      });
+
+      if (valid()) {
+        render();
+        msg(l[2]);
+      }
+    } catch (error) {
+      if (valid()) msg(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  card.append(title, button);
+  view.append(card);
+};
+
+render();
