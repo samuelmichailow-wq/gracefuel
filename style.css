@@ -591,3 +591,78 @@ main {
   width: 20px;
   height: 20px;
 }
+
+/* GraceFuel 93.0 - Training statistics */
+
+.gf-training-stats {
+  margin-top: 24px;
+}
+
+.gf-stats-card {
+  padding: 16px;
+  margin: 12px 0;
+  border: 1px solid #665637;
+  border-radius: 16px;
+}
+
+.gf-stats-value {
+  display: block;
+  font-size: 30px;
+  color: #c9a76a;
+  margin: 8px 0;
+}
+
+.gf-record-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid #333;
+}
+
+.gf-record-row span {
+  color: #c9a76a;
+}
+
+.gf-workout-details {
+  padding: 12px 0;
+  border-bottom: 1px solid #333;
+}
+
+.gf-workout-details summary {
+  cursor: pointer;
+  color: #c9a76a;
+  padding: 8px 0;
+}
+
+.gf-history-note {
+  padding: 10px;
+  background: #222;
+  border-left: 2px solid #c9a76a;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.gf-progress-row {
+  display: grid;
+  grid-template-columns: 90px 1fr 65px;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.gf-progress-track {
+  background: #333;
+  border-radius: 8px;
+  overflow: hidden;
+  height: 12px;
+}
+
+.gf-progress-fill {
+  height: 100%;
+  background: #c9a76a;
+  border-radius: 8px;
+}
