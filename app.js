@@ -2308,3 +2308,44 @@ render = function (...args) {
 };
 
 render();
+
+// GraceFuel 96.2 - Legal integration
+
+import { mountLegal } from './legal.js';
+
+const renderBeforeLegal = render;
+
+render = function (...args) {
+  const result =
+    renderBeforeLegal.apply(this, args);
+
+  if (
+    page !== 7 ||
+    !accountReady ||
+    deleting ||
+    adminOpen
+  ) return result;
+
+  const root = document.querySelector('.profile-menu');
+
+  if (!root) return result;
+
+  const generation = authGeneration;
+
+  mountLegal({
+    root,
+    lang: state.lang,
+
+    valid: () =>
+      root.isConnected &&
+      page === 7 &&
+      accountReady &&
+      !deleting &&
+      !adminOpen &&
+      authGeneration === generation
+  });
+
+  return result;
+};
+
+render();
