@@ -1,4 +1,5 @@
 
+
 export async function exportPersonalData({
   api,
   valid
@@ -31,16 +32,23 @@ export async function exportPersonalData({
     api.db, 'users', uid, 'prayers'
   );
 
-  const [userData, prayers] = await Promise.all([
-    api.getDocFromServer(userRef),
-    api.getDocsFromServer(prayersRef)
-  ]);
+  const reportsRef = api.query(
+    api.collection(api.db, 'devotionalReports'),
+    api.where('uid', '==', uid)
+  );
+
+  const [userData, prayers, reports] =
+    await Promise.all([
+      api.getDocFromServer(userRef),
+      api.getDocsFromServer(prayersRef),
+      api.getDocsFromServer(reportsRef)
+    ]);
 
   checkAccount();
 
   const result = {
     application: 'GraceFuel',
-    exportVersion: 1,
+    exportVersion: 2,
     exportedAt: new Date().toISOString(),
 
     account: {
@@ -56,6 +64,11 @@ export async function exportPersonalData({
     prayers: prayers.docs.map(doc => ({
       ...doc.data(),
       id: doc.id
+    })),
+
+    devotionalReports: reports.docs.map(doc => ({
+      ...doc.data(),
+      id: doc.id
     }))
   };
 
@@ -65,7 +78,6 @@ export async function exportPersonalData({
   );
 
   const url = URL.createObjectURL(blob);
-
   const link = document.createElement('a');
 
   link.href = url;
@@ -75,16 +87,20 @@ export async function exportPersonalData({
     new Date().toISOString().slice(0, 10) +
     '.json';
 
-  checkAccount();
+  try {
+    checkAccount();
 
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
+    document.body.appendChild(link);
+    link.click();
 
-  setTimeout(
-    () => URL.revokeObjectURL(url),
-    60000
-  );
+  } finally {
+    link.remove();
+
+    setTimeout(
+      () => URL.revokeObjectURL(url),
+      60000
+    );
+  }
 
   return true;
 }
