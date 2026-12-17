@@ -1338,5 +1338,309 @@ render = function () {
 
 render();
 
+import {
+  recipesUI
+} from './recipes-ui.js';
+
+import {
+  readRecipes,
+  updateRecipes,
+  recipeLabels
+} from './recipes.js';
+
+// GraceFuel Version 84 - Recipe integration
+
+let recipesOpen = false;
+let recipesGeneration = -1;
+let recipesWriting = false;
+
+const renderBeforeRecipes = render;
+
+render = function () {
+  renderBeforeRecipes();
+
+  if (
+    recipesGeneration !== authGeneration
+  ) {
+    recipesGeneration = authGeneration;
+    recipesOpen = false;
+  }
+
+  if (page !== 1) {
+    recipesOpen = false;
+    return;
+  }
+
+  if (
+    !accountReady ||
+    deleting ||
+    !bibleReady()
+  ) return;
+
+  const root = document.getElementById(
+    'nutrition-root'
+  );
+
+  if (!root) return;
+
+  const lang = state.lang || 'de';
+
+  const l = recipeLabels[lang] ||
+    recipeLabels.de;
+
+  const uid = user?.uid || null;
+  const generation = authGeneration;
+  const session = nutritionSession;
+
+  const sameAccount = () =>
+    generation === authGeneration &&
+    uid === (user?.uid || null) &&
+    bibleReady();
+
+  const valid = () =>
+    sameAccount() &&
+    root.isConnected &&
+    page === 1 &&
+    session === nutritionSession;
+
+  async function changeRecipeData(change) {
+    if (!valid()) {
+      throw Error('Account unavailable');
+    }
+
+    if (
+      recipesWriting ||
+      nutritionWriting ||
+      libraryWriting
+    ) {
+      throw Error('Please wait');
+    }
+
+    recipesWriting = true;
+    nutritionWriting = true;
+    libraryWriting = true;
+
+    try {
+      let next;
+
+      if (uid) {
+        if (
+          !ownerReady() ||
+          !navigator.onLine
+        ) {
+          throw Error(
+            'Verified account and internet required'
+          );
+        }
+
+        const ref = api.doc(
+          api.db,
+          'users',
+          uid
+        );
+
+        await api.runTransaction(
+          api.db,
+
+          async tx => {
+            if (!valid()) {
+              throw Error('Account changed');
+            }
+
+            const snapshot = await tx.get(ref);
+
+            if (!valid()) {
+              throw Error('Account changed');
+            }
+
+            const remote = snapshot.exists()
+              ? snapshot.data()
+              : state;
+
+            next = change(remote);
+
+            if (Object.keys(next).length) {
+              tx.set(
+                ref,
+                next,
+                { merge: true }
+              );
+            }
+          }
+        );
+
+      } else {
+        next = change(state);
+      }
+
+      if (!sameAccount()) {
+        throw Error('Account changed');
+      }
+
+      Object.assign(state, next);
+
+      localStorage.setItem(
+        'gf-' + (uid || 'guest'),
+        JSON.stringify(state)
+      );
+
+    } finally {
+      recipesWriting = false;
+      nutritionWriting = false;
+      libraryWriting = false;
+    }
+  }
+
+  if (recipesOpen) {
+    if (nutritionStop) {
+      nutritionStop();
+      nutritionStop = null;
+    }
+
+    closeBarcodeScanner();
+
+    root.replaceChildren();
+
+    const recipeRoot =
+      document.createElement('div');
+
+    root.append(recipeRoot);
+
+    const recipeValid = () =>
+      valid() &&
+      recipesOpen &&
+      recipeRoot.isConnected;
+
+    recipesUI({
+      root: recipeRoot,
+      lang,
+      valid: recipeValid,
+
+      get: () => recipeValid()
+        ? readRecipes(state)
+        : [],
+
+      getLibrary: () =>
+        readFoodLibrary(
+          recipeValid() ? state : {}
+        ),
+
+      change: async (action, recipe) => {
+        if (!recipeValid()) {
+          throw Error('Account unavailable');
+        }
+
+        await changeRecipeData(remote => ({
+          recipes: updateRecipes(
+            remote,
+            action,
+            recipe
+          )
+        }));
+      },
+
+      add: async entry => {
+        if (!recipeValid()) {
+          throw Error('Account unavailable');
+        }
+
+        const date = diaryDate;
+        const meal = diaryMeal;
+
+        if (
+          !validMealDate(date) ||
+          !mealTypes.includes(meal)
+        ) {
+          throw Error(
+            'Invalid meal or date'
+          );
+        }
+
+        await changeRecipeData(remote => {
+          const entries =
+            Array.isArray(remote.entries)
+              ? remote.entries
+              : [];
+
+          if (
+            entries.some(
+              item => item.id === entry.id
+            )
+          ) {
+            return {};
+          }
+
+          return {
+            entries: [
+              ...entries,
+              {
+                ...entry,
+                date,
+                meal
+              }
+            ]
+          };
+        });
+
+        if (recipeValid()) {
+          diarySearchOpen = false;
+        }
+      },
+
+      close: () => {
+        if (!recipeValid()) return;
+
+        recipesOpen = false;
+
+        render();
+      }
+    });
+
+    return;
+  }
+
+  // Recipes are available after
+  // selecting a meal in the diary.
+
+  if (!diarySearchOpen) return;
+
+  const button =
+    document.createElement('button');
+
+  button.type = 'button';
+
+  button.className = 'primary-action';
+
+  button.textContent = '＋ ' + l[0];
+
+  button.style.cssText = `
+    width:100%;
+    padding:14px;
+    margin:10px 0;
+    border:1px solid #c9a76a;
+    border-radius:12px;
+    background:#191919;
+    color:#c9a76a;
+    font-weight:600;
+  `;
+
+  button.onclick = () => {
+    if (
+      !valid() ||
+      recipesWriting ||
+      nutritionWriting ||
+      libraryWriting
+    ) return;
+
+    recipesOpen = true;
+
+    render();
+  };
+
+  root.prepend(button);
+};
+
+render();
+
 
 
