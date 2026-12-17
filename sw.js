@@ -1,8 +1,8 @@
 
 
-// GraceFuel 95.4 - Service Worker
+// GraceFuel 95.6 - Service Worker
 
-const VERSION = '94.0';
+const VERSION = '95.6';
 const CACHE = 'gracefuel-' + VERSION;
 
 const SCOPE = self.registration.scope;
