@@ -1,4 +1,5 @@
 
+
 import {
   recipeLabels,
   normalizeRecipe,
@@ -11,6 +12,16 @@ import {
   getStandardFoods,
   foodMetrics
 } from './food-database.js';
+
+import {
+  recipeOnlineTools
+} from './recipe-tools.js';
+
+import {
+  closeBarcodeScanner
+} from './barcode.js';
+
+// GraceFuel Version 86
 
 const extraLabels = {
   de: ['Zurück', 'Suchen', 'Menge', 'Abbrechen', 'Eigene Zutat', 'Nährwerte pro 100 g/ml', 'Menge der Portionen', 'Einheit'],
@@ -187,6 +198,8 @@ export function recipesUI({
   function renderList() {
     if (!alive()) return;
 
+    closeBarcodeScanner();
+
     draft = null;
 
     root.replaceChildren(
@@ -260,6 +273,8 @@ export function recipesUI({
 
   function renderEditor() {
     if (!alive() || !draft) return;
+
+    closeBarcodeScanner();
 
     root.replaceChildren();
 
@@ -386,8 +401,35 @@ export function recipesUI({
     );
   }
 
+  function chooseFood(food) {
+    if (!alive() || !draft) return;
+
+    closeBarcodeScanner();
+
+    renderIngredient({
+      name: food.name,
+      amount: 100,
+
+      amountUnit:
+        food.basis === '100ml'
+          ? 'ml'
+          : 'g',
+
+      nutrients: {
+        ...food.nutrients
+      },
+
+      source: food.source,
+      estimated: food.estimated
+
+    }, null, food.basis ||
+      '100g-or-100ml');
+  }
+
   function renderFoodPicker() {
     if (!alive() || !draft) return;
+
+    closeBarcodeScanner();
 
     root.replaceChildren(
       button('← ' + x[0], renderEditor),
@@ -418,6 +460,8 @@ export function recipesUI({
 
     const results = el('div');
 
+    const onlineRoot = card();
+
     function refresh() {
       results.replaceChildren();
 
@@ -426,7 +470,8 @@ export function recipesUI({
         .toLowerCase();
 
       unique.filter(food =>
-        food.name.toLowerCase()
+        String(food.name || '')
+          .toLowerCase()
           .includes(query)
       ).slice(0, 100).forEach(food => {
         const box = card();
@@ -435,19 +480,7 @@ export function recipesUI({
           el('strong', food.name),
 
           button('+', () => {
-            renderIngredient({
-              name: food.name,
-              amount: 100,
-              amountUnit:
-                food.basis === '100ml'
-                  ? 'ml'
-                  : 'g',
-              nutrients: {
-                ...food.nutrients
-              },
-              source: food.source,
-              estimated: food.estimated
-            }, null, food.basis);
+            chooseFood(food);
           })
         );
 
@@ -458,6 +491,7 @@ export function recipesUI({
     search.oninput = refresh;
 
     root.append(
+      onlineRoot,
       search,
 
       button(
@@ -473,6 +507,18 @@ export function recipesUI({
       results
     );
 
+    recipeOnlineTools({
+      root: onlineRoot,
+      lang,
+
+      valid: () =>
+        alive() &&
+        onlineRoot.isConnected &&
+        !!draft,
+
+      choose: chooseFood
+    });
+
     refresh();
   }
 
@@ -482,6 +528,8 @@ export function recipesUI({
     basis = null
   ) {
     if (!alive() || !draft) return;
+
+    closeBarcodeScanner();
 
     root.replaceChildren(
       button('← ' + x[3], renderEditor),
@@ -585,6 +633,15 @@ export function recipesUI({
             throw Error(x[7]);
           }
 
+          if (
+            amount.validity.badInput ||
+            Object.values(fields).some(
+              field => field.validity.badInput
+            )
+          ) {
+            throw Error('Invalid number');
+          }
+
           const nutrients =
             Object.fromEntries(
               foodMetrics.map(key => [
@@ -593,12 +650,31 @@ export function recipesUI({
               ])
             );
 
+          const changed =
+            name.value.trim() !==
+              ingredient.name ||
+            foodMetrics.some(key => {
+              const raw = nutrients[key];
+
+              const value = raw === ''
+                ? null
+                : Number(raw);
+
+              return value !==
+                (ingredient.nutrients?.[key]
+                  ?? null);
+            });
+
           const next = normalizeIngredient({
             ...ingredient,
             name: name.value,
             amount: amount.value,
             amountUnit: unit.value,
-            nutrients
+            nutrients,
+
+            source: changed
+              ? 'manual'
+              : ingredient.source
           });
 
           if (index === null) {
@@ -676,9 +752,26 @@ export function recipesUI({
             quantity.value
           );
 
+          const normalized =
+            normalizeRecipe(recipe);
+
+          const { totals } =
+            recipeTotals(normalized);
+
+          const recipeServingValues = {};
+
+          for (const key of foodMetrics) {
+            recipeServingValues[key] =
+              totals[key] === null
+                ? null
+                : totals[key] /
+                  normalized.servings;
+          }
+
           await add({
             id: crypto.randomUUID(),
-            ...entry
+            ...entry,
+            recipeServingValues
           });
 
           if (alive()) close();
