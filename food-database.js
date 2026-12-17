@@ -309,3 +309,318 @@ export function calculateNutrition(
 
   return result;
 }
+
+// GraceFuel Version 90.1
+
+const localizedFoodNames = {
+  chicken: [
+    'Куриная грудка, сырая',
+    'Pechuga de pollo cruda',
+    'Blanc de poulet cru',
+    'Peito de frango cru'
+  ],
+  turkey: [
+    'Грудка индейки, сырая',
+    'Pechuga de pavo cruda',
+    'Blanc de dinde cru',
+    'Peito de peru cru'
+  ],
+  beef: [
+    'Говяжий фарш, 15% жира',
+    'Carne picada de vacuno, 15% grasa',
+    'Bœuf haché, 15% de matière grasse',
+    'Carne bovina moída, 15% de gordura'
+  ],
+  salmon: [
+    'Лосось, сырой',
+    'Salmón crudo',
+    'Saumon cru',
+    'Salmão cru'
+  ],
+  tuna: [
+    'Тунец в собственном соку',
+    'Atún al natural',
+    'Thon au naturel',
+    'Atum ao natural'
+  ],
+  egg: [
+    'Куриное яйцо',
+    'Huevo',
+    'Œuf',
+    'Ovo'
+  ],
+  quark: [
+    'Обезжиренный творог',
+    'Quark desnatado',
+    'Quark maigre',
+    'Quark magro'
+  ],
+  skyr: [
+    'Скир натуральный',
+    'Skyr natural',
+    'Skyr nature',
+    'Skyr natural'
+  ],
+  milk: [
+    'Молоко 1,5%',
+    'Leche 1,5%',
+    'Lait 1,5%',
+    'Leite 1,5%'
+  ],
+  gouda: [
+    'Сыр Гауда',
+    'Queso Gouda',
+    'Gouda',
+    'Queijo Gouda'
+  ],
+  yogurt: [
+    'Натуральный йогурт 3,5%',
+    'Yogur natural 3,5%',
+    'Yaourt nature 3,5%',
+    'Iogurte natural 3,5%'
+  ],
+  cottage: [
+    'Зернёный творог',
+    'Queso cottage',
+    'Fromage cottage',
+    'Queijo cottage'
+  ],
+  oats: [
+    'Овсяные хлопья',
+    'Copos de avena',
+    'Flocons d’avoine',
+    'Flocos de aveia'
+  ],
+  'rice-raw': [
+    'Рис, сухой',
+    'Arroz crudo',
+    'Riz cru',
+    'Arroz cru'
+  ],
+  'rice-cooked': [
+    'Рис, варёный',
+    'Arroz cocido',
+    'Riz cuit',
+    'Arroz cozido'
+  ],
+  'pasta-raw': [
+    'Макароны, сухие',
+    'Pasta seca',
+    'Pâtes sèches',
+    'Massa crua'
+  ],
+  'pasta-cooked': [
+    'Макароны, варёные',
+    'Pasta cocida',
+    'Pâtes cuites',
+    'Massa cozida'
+  ],
+  potato: [
+    'Картофель, варёный',
+    'Patatas cocidas',
+    'Pommes de terre cuites',
+    'Batatas cozidas'
+  ],
+  bread: [
+    'Цельнозерновой пшеничный хлеб',
+    'Pan integral de trigo',
+    'Pain complet de blé',
+    'Pão integral de trigo'
+  ],
+  banana: [
+    'Банан',
+    'Plátano',
+    'Banane',
+    'Banana'
+  ],
+  apple: [
+    'Яблоко',
+    'Manzana',
+    'Pomme',
+    'Maçã'
+  ],
+  orange: [
+    'Апельсин',
+    'Naranja',
+    'Orange',
+    'Laranja'
+  ],
+  strawberry: [
+    'Клубника',
+    'Fresas',
+    'Fraises',
+    'Morangos'
+  ],
+  broccoli: [
+    'Брокколи, сырая',
+    'Brócoli crudo',
+    'Brocoli cru',
+    'Brócolis cru'
+  ],
+  cucumber: [
+    'Огурец',
+    'Pepino',
+    'Concombre',
+    'Pepino'
+  ],
+  tomato: [
+    'Помидор',
+    'Tomate',
+    'Tomate',
+    'Tomate'
+  ],
+  carrot: [
+    'Морковь',
+    'Zanahoria',
+    'Carotte',
+    'Cenoura'
+  ],
+  almond: [
+    'Миндаль',
+    'Almendras',
+    'Amandes',
+    'Amêndoas'
+  ],
+  walnut: [
+    'Грецкие орехи',
+    'Nueces',
+    'Noix',
+    'Nozes'
+  ],
+  'olive-oil': [
+    'Оливковое масло',
+    'Aceite de oliva',
+    'Huile d’olive',
+    'Azeite de oliva'
+  ]
+};
+
+const previousStandardFoods =
+  getStandardFoods;
+
+getStandardFoods = function (lang = 'de') {
+  return previousStandardFoods(lang)
+    .map(food => {
+      const id = food.id.replace(
+        /^standard-/,
+        ''
+      );
+
+      const translated =
+        localizedFoodNames[id] || [];
+
+      const names = {
+        ...food.names,
+        ru: translated[0],
+        es: translated[1],
+        fr: translated[2],
+        pt: translated[3]
+      };
+
+      return {
+        ...food,
+        names,
+
+        name:
+          names[lang] ||
+          names.en ||
+          food.name,
+
+        estimated: true,
+        verified: false,
+        quality: 'estimated'
+      };
+    });
+};
+
+searchStandardFoods = function (
+  query = '',
+  lang = 'de'
+) {
+  const clean = value =>
+    String(value || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+
+  const q = clean(query);
+
+  return getStandardFoods(lang)
+    .filter(food =>
+      clean(
+        Object.values(food.names)
+          .filter(Boolean)
+          .join(' ')
+      ).includes(q)
+    );
+};
+
+export function foodQuality(food) {
+  if (
+    food.quality === 'modified' ||
+    food.modified === true
+  ) return 'modified';
+
+  if (
+    food.estimated === true ||
+    food.source === 'standard'
+  ) return 'estimated';
+
+  if (
+    food.source === 'Open Food Facts'
+  ) return 'external';
+
+  return 'manual';
+}
+
+calculateNutrition = function (
+  food,
+  amount
+) {
+  const quantity = Number(amount);
+
+  if (
+    !Number.isFinite(quantity) ||
+    quantity <= 0
+  ) {
+    throw Error('Invalid quantity');
+  }
+
+  const result = {};
+
+  for (const key of foodMetrics) {
+    const value = food.nutrients?.[key];
+
+    if (value == null || value === '') {
+      result[key] = null;
+      continue;
+    }
+
+    if (
+      typeof value !== 'number' ||
+      !Number.isFinite(value) ||
+      value < 0
+    ) {
+      throw Error(
+        'Invalid nutrition value'
+      );
+    }
+
+    const calculated =
+      value * quantity / 100;
+
+    const rounded =
+      Math.round(calculated * 100) / 100;
+
+    if (!Number.isFinite(rounded)) {
+      throw Error(
+        'Nutrition value out of range'
+      );
+    }
+
+    result[key] = rounded;
+  }
+
+  return result;
+};
