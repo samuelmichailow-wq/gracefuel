@@ -646,7 +646,91 @@ export function nutrition({
       } catch {}
     }
 
+    
+    if (food.basis === '100ml') {
+      amountLabel.textContent =
+        t[6].replace('(g)', '(ml)');
+
+      amount.placeholder =
+        amountLabel.textContent;
+    }
+
+    function snapshot(custom = false) {
+      if (
+        basisConfirmed &&
+        !basisConfirmed.checked
+      ) {
+        throw Error(t[25]);
+      }
+
+      return createFoodSnapshot({
+        food,
+        name: name.value,
+        fields,
+        amountUnit:
+          basisSelect?.value ||
+          (food.basis === '100ml'
+            ? 'ml'
+            : 'g'),
+        custom
+      });
+    }
+
+    async function saveToLibrary(action) {
+      if (!alive() || busy) return;
+
+      try {
+        const item = snapshot(
+          action === 'saveCustom'
+        );
+
+        busy = true;
+
+        await changeLibrary(action, item);
+
+        if (alive()) {
+          selected = item;
+          render();
+          alert(lt[7]);
+        }
+
+      } catch (error) {
+        if (alive()) alert(error.message);
+
+      } finally {
+        busy = false;
+      }
+    }
+
     box.append(preview, saveButton);
+
+    if (getLibrary && changeLibrary) {
+      const favorite = getLibrary()
+        .favorites.some(
+          x => x.id === food.id
+        );
+
+      box.append(
+        button(
+          favorite
+            ? '★ ' + lt[4]
+            : '☆ ' + lt[3],
+
+          () => saveToLibrary(
+            'toggleFavorite'
+          )
+        ),
+
+        button(
+          lt[5],
+
+          () => saveToLibrary(
+            'saveCustom'
+          )
+        )
+      );
+    }
+
 
     root.append(box);
 
