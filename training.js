@@ -34,3 +34,70 @@ training = function(options) {
     }
   };
 };
+
+// GraceFuel 93.0 integration
+
+import {
+  trainingStats
+} from './training-stats.js';
+
+const training922 = training;
+
+training = function(options) {
+  const original = training922(options);
+  const stats = trainingStats(options);
+
+  let selectedTab = 0;
+
+  document.addEventListener('click',e=>{
+    const button = e.target.closest(
+      '[data-tr]'
+    );
+
+    if (
+      !button ||
+      !options.root()?.contains(button)
+    ) return;
+
+    const action = button.dataset.tr;
+
+    if (/^tab[012]$/.test(action)) {
+      selectedTab = Number(action.slice(3));
+    }
+
+    if (action==='finish' &&
+        !options.get().training?.active) {
+      selectedTab = 1;
+    }
+
+    update();
+  });
+
+  function update() {
+    const r = options.root();
+
+    if (!r) return;
+
+    if (selectedTab===2) {
+      stats.enhance();
+    } else {
+      r.querySelector(
+        '.gf-training-stats'
+      )?.remove();
+    }
+  }
+
+  return {
+    ...original,
+
+    render() {
+      original.render();
+      update();
+    },
+
+    reset() {
+      original.reset();
+      selectedTab = 0;
+    }
+  };
+};
