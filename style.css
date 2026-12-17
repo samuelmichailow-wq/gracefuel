@@ -486,3 +486,47 @@ main {
     font-size: 9px;
   }
 }
+
+/* GraceFuel Version 90 */
+/* Mobile layout corrections */
+
+#view,
+#nutrition-root,
+#nutrition-stats-root {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+#view input,
+#view select,
+#view textarea {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+#view input[type="date"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+#view input[type="date"]::-webkit-date-and-time-value {
+  min-width: 0;
+  text-align: center;
+}
+
+#view h2,
+#view h3,
+#view p {
+  overflow-wrap: anywhere;
+}
+
+#view svg {
+  max-width: 100%;
+}
