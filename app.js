@@ -790,5 +790,207 @@ render = function () {
 
 render();
 
+import {
+  readFoodLibrary,
+  updateFoodLibrary
+} from './food-library.js';
+
+// GraceFuel Version 76 - Personal food library
+
+let libraryWriting = false;
+
+const renderBeforeLibrary = render;
+
+render = function () {
+  renderBeforeLibrary();
+
+  if (
+    page !== 1 ||
+    !accountReady ||
+    deleting ||
+    !bibleReady()
+  ) return;
+
+  const root = document.getElementById(
+    'nutrition-root'
+  );
+
+  if (!root) return;
+
+  if (nutritionStop) {
+    nutritionStop();
+    nutritionStop = null;
+  }
+
+  const generation = authGeneration;
+  const session = nutritionSession;
+  const uid = user?.uid || null;
+  const lang = state.lang || 'de';
+
+  const sameAccount = () =>
+    generation === authGeneration &&
+    uid === (user?.uid || null) &&
+    bibleReady();
+
+  const valid = () =>
+    sameAccount() &&
+    root.isConnected &&
+    page === 1 &&
+    session === nutritionSession;
+
+  async function changeNutrition(change) {
+    if (!valid()) {
+      throw Error('Account unavailable');
+    }
+
+    if (libraryWriting || nutritionWriting) {
+      throw Error('Please wait');
+    }
+
+    libraryWriting = true;
+    nutritionWriting = true;
+
+    try {
+      let next;
+
+      if (uid) {
+        if (
+          !ownerReady() ||
+          !navigator.onLine
+        ) {
+          throw Error(
+            'Internet and verified account required'
+          );
+        }
+
+        const ref = api.doc(
+          api.db,
+          'users',
+          uid
+        );
+
+        await api.runTransaction(
+          api.db,
+          async tx => {
+            if (!valid()) {
+              throw Error('Account changed');
+            }
+
+            const snapshot = await tx.get(ref);
+
+            if (!valid()) {
+              throw Error('Account changed');
+            }
+
+            const remote = snapshot.exists()
+              ? snapshot.data()
+              : state;
+
+            next = change(remote);
+
+            tx.set(
+              ref,
+              next,
+              { merge: true }
+            );
+          }
+        );
+
+      } else {
+        next = change(state);
+      }
+
+      if (!sameAccount()) {
+        throw Error('Account changed');
+      }
+
+      Object.assign(state, next);
+
+      localStorage.setItem(
+        'gf-' + (uid || 'guest'),
+        JSON.stringify(state)
+      );
+
+    } finally {
+      libraryWriting = false;
+      nutritionWriting = false;
+    }
+  }
+
+  nutritionStop = nutrition({
+    root,
+    lang,
+    valid,
+
+    get: () => valid()
+      ? state.entries || []
+      : [],
+
+    getLibrary: () =>
+      readFoodLibrary(
+        valid() ? state : {}
+      ),
+
+    changeLibrary: async (action, food) => {
+      await changeNutrition(remote => ({
+        foodLibrary: updateFoodLibrary(
+          remote,
+          action,
+          food
+        )
+      }));
+    },
+
+    add: async entry => {
+      await changeNutrition(remote => {
+        const entries =
+          Array.isArray(remote.entries)
+            ? remote.entries
+            : [];
+
+        if (
+          entries.some(
+            x => x.id === entry.id
+          )
+        ) {
+          return {};
+        }
+
+        const {
+          foodSnapshot,
+          ...savedEntry
+        } = entry;
+
+        const next = {
+          entries: [
+            ...entries,
+            savedEntry
+          ]
+        };
+
+        if (foodSnapshot) {
+          next.foodLibrary =
+            updateFoodLibrary(
+              remote,
+              'recent',
+              foodSnapshot
+            );
+        }
+
+        return next;
+      });
+    },
+
+    remove: async id => {
+      await changeNutrition(remote => ({
+        entries: (remote.entries || [])
+          .filter(x => x.id !== id)
+      }));
+    }
+  });
+};
+
+render();
+
 
 
