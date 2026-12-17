@@ -1,7 +1,9 @@
 
+
 import {
   foodLibraryUI,
-  createFoodSnapshot
+  createFoodSnapshot,
+  foodQualityInfo
 } from './food-library-ui.js';
 
 import {
@@ -21,6 +23,8 @@ import {
   closeBarcodeScanner
 } from './barcode.js';
 
+// GraceFuel Version 90.3
+
 const labels = {
   de: [
     'Ernährung',
@@ -29,7 +33,7 @@ const labels = {
     'Online suchen',
     'Beliebte Lebensmittel',
     'Eigene Eingabe',
-    'Menge (g)',
+    'Menge',
     'Hinzufügen',
     'Zurück',
     'Keine Produkte gefunden',
@@ -44,11 +48,12 @@ const labels = {
     'Ballaststoffe',
     'Salz',
     'Lebensmittelname',
-    'Ungefähre Referenzwerte',
-    'Nährwerte pro 100 g',
+    'Nährwerte pro',
     'Nicht angegeben',
     'Speichern fehlgeschlagen',
-    'Nährwertbasis prüfen'
+    'Nährwertbasis bestätigen',
+    'Ungültige Eingabe',
+    'Online-Suche fehlgeschlagen'
   ],
   en: [
     'Nutrition',
@@ -57,7 +62,7 @@ const labels = {
     'Search online',
     'Popular foods',
     'Manual entry',
-    'Amount (g)',
+    'Amount',
     'Add',
     'Back',
     'No products found',
@@ -72,11 +77,12 @@ const labels = {
     'Fiber',
     'Salt',
     'Food name',
-    'Estimated reference values',
-    'Nutrition per 100 g',
+    'Nutrition per',
     'Not specified',
     'Unable to save',
-    'Check nutrition basis'
+    'Confirm nutrition basis',
+    'Invalid input',
+    'Online search failed'
   ],
   ru: [
     'Питание',
@@ -85,7 +91,7 @@ const labels = {
     'Поиск онлайн',
     'Популярные продукты',
     'Ручной ввод',
-    'Количество (г)',
+    'Количество',
     'Добавить',
     'Назад',
     'Продукты не найдены',
@@ -100,11 +106,12 @@ const labels = {
     'Клетчатка',
     'Соль',
     'Название продукта',
-    'Приблизительные значения',
-    'На 100 г',
+    'Пищевая ценность на',
     'Не указано',
     'Ошибка сохранения',
-    'Проверьте единицы измерения'
+    'Подтвердите единицы измерения',
+    'Неверный ввод',
+    'Ошибка поиска'
   ],
   es: [
     'Nutrición',
@@ -113,7 +120,7 @@ const labels = {
     'Buscar en línea',
     'Alimentos populares',
     'Entrada manual',
-    'Cantidad (g)',
+    'Cantidad',
     'Añadir',
     'Volver',
     'Sin resultados',
@@ -128,11 +135,12 @@ const labels = {
     'Fibra',
     'Sal',
     'Nombre',
-    'Valores aproximados',
-    'Por 100 g',
+    'Valores por',
     'No indicado',
     'Error al guardar',
-    'Comprobar unidades'
+    'Confirmar unidades',
+    'Entrada no válida',
+    'Error de búsqueda'
   ],
   fr: [
     'Nutrition',
@@ -141,7 +149,7 @@ const labels = {
     'Rechercher en ligne',
     'Aliments populaires',
     'Saisie manuelle',
-    'Quantité (g)',
+    'Quantité',
     'Ajouter',
     'Retour',
     'Aucun résultat',
@@ -156,11 +164,12 @@ const labels = {
     'Fibres',
     'Sel',
     'Nom',
-    'Valeurs approximatives',
-    'Pour 100 g',
+    'Valeurs pour',
     'Non renseigné',
     'Échec de l’enregistrement',
-    'Vérifier les unités'
+    'Confirmer les unités',
+    'Saisie incorrecte',
+    'Échec de la recherche'
   ],
   pt: [
     'Nutrição',
@@ -169,7 +178,7 @@ const labels = {
     'Pesquisar online',
     'Alimentos populares',
     'Entrada manual',
-    'Quantidade (g)',
+    'Quantidade',
     'Adicionar',
     'Voltar',
     'Nenhum resultado',
@@ -184,11 +193,12 @@ const labels = {
     'Fibra',
     'Sal',
     'Nome',
-    'Valores aproximados',
-    'Por 100 g',
+    'Valores por',
     'Não informado',
     'Erro ao salvar',
-    'Verificar unidades'
+    'Confirmar unidades',
+    'Entrada inválida',
+    'Erro na pesquisa'
   ]
 };
 
@@ -197,12 +207,10 @@ export function nutrition({
   lang = 'de',
   get,
   add,
-  
   remove,
   getLibrary,
   changeLibrary,
   valid = () => true
-
 }) {
   const t = labels[lang] || labels.de;
 
@@ -214,11 +222,17 @@ export function nutrition({
   let onlineResults = [];
   let onlineMode = false;
   let busy = false;
+  let searching = false;
   let requestId = 0;
   let notice = '';
+  let stopped = false;
+
+  let savedAmount = '100';
 
   const alive = () =>
-    root.isConnected && valid();
+    !stopped &&
+    root.isConnected &&
+    valid();
 
   function el(tag, text) {
     const node = document.createElement(tag);
@@ -234,7 +248,12 @@ export function nutrition({
     const b = el('button', text);
 
     b.type = 'button';
-    b.onclick = action;
+
+    b.onclick = () => {
+      if (alive() && !busy) {
+        action();
+      }
+    };
 
     b.style.cssText = `
       padding:13px;
@@ -244,6 +263,8 @@ export function nutrition({
       background:#202020;
       color:#e4c58c;
       font-size:15px;
+      max-width:100%;
+      box-sizing:border-box;
     `;
 
     return b;
@@ -258,6 +279,10 @@ export function nutrition({
       border-radius:16px;
       padding:16px;
       margin:12px 0;
+      min-width:0;
+      max-width:100%;
+      box-sizing:border-box;
+      overflow-wrap:anywhere;
     `;
 
     return node;
@@ -271,6 +296,8 @@ export function nutrition({
 
     node.style.cssText = `
       width:100%;
+      min-width:0;
+      max-width:100%;
       box-sizing:border-box;
       padding:14px;
       margin:8px 0;
@@ -288,13 +315,21 @@ export function nutrition({
     if (!alive() || busy) return;
 
     requestId++;
+    searching = false;
+
+    closeBarcodeScanner();
+
     selected = food;
+    savedAmount = '100';
     notice = '';
+
     render();
   }
 
   async function onlineSearch() {
-    if (!alive() || busy) return;
+    if (!alive() || busy || searching) {
+      return;
+    }
 
     const q = query.trim();
 
@@ -302,32 +337,45 @@ export function nutrition({
 
     const id = ++requestId;
 
+    searching = true;
     notice = t[10];
+
     render();
 
     try {
       const results =
         await searchOnlineFoods(q, lang);
 
-      if (!alive() || id !== requestId) return;
+      if (!alive() || id !== requestId) {
+        return;
+      }
 
       onlineResults = results;
       onlineMode = true;
-      notice = results.length ? '' : t[9];
 
-    } catch (error) {
-      if (!alive() || id !== requestId) return;
+      notice = results.length
+        ? ''
+        : t[9];
 
-      notice = error.message;
-    }
+    } catch {
+      if (!alive() || id !== requestId) {
+        return;
+      }
 
-    if (alive() && id === requestId) {
-      render();
+      notice = t[26];
+
+    } finally {
+      if (alive() && id === requestId) {
+        searching = false;
+        render();
+      }
     }
   }
 
   function scan() {
-    if (!alive() || busy) return;
+    if (!alive() || busy || searching) {
+      return;
+    }
 
     requestId++;
 
@@ -340,7 +388,9 @@ export function nutrition({
 
         const id = ++requestId;
 
+        searching = true;
         notice = t[10];
+
         render();
 
         try {
@@ -351,6 +401,8 @@ export function nutrition({
             return;
           }
 
+          searching = false;
+
           if (food) {
             choose(food);
           } else {
@@ -358,12 +410,14 @@ export function nutrition({
             render();
           }
 
-        } catch (error) {
+        } catch {
           if (!alive() || id !== requestId) {
             return;
           }
 
-          notice = error.message;
+          searching = false;
+          notice = t[26];
+
           render();
         }
       }
@@ -373,32 +427,32 @@ export function nutrition({
   function renderFood(food) {
     const box = card();
 
-    box.append(
-      el('h3', food.name),
-      el('small', food.brand || '')
-    );
-
     const n = food.nutrients || {};
 
-    const summary = [
-      n.kcal == null
-        ? '— kcal'
-        : n.kcal + ' kcal',
-
-      n.protein == null
-        ? '— ' + t[14]
-        : n.protein + ' g ' + t[14]
-    ].join(' · ');
+    const basis =
+      food.basis === '100ml'
+        ? '100 ml'
+        : food.basis === '100g'
+          ? '100 g'
+          : '100 g / ml';
 
     box.append(
-      el('p', summary),
+      el('h3', food.name),
+      el('small', food.brand || ''),
+
       el(
-        'small',
-        food.estimated
-          ? t[21]
-          : food.source || ''
+        'p',
+        (n.kcal ?? '—') + ' kcal · ' +
+        (n.protein ?? '—') + ' g ' +
+        t[14] + ' / ' + basis
       ),
-      button('+ ' + t[7], () => choose(food))
+
+      foodQualityInfo(food, lang),
+
+      button(
+        '+ ' + t[7],
+        () => choose(food)
+      )
     );
 
     return box;
@@ -410,6 +464,7 @@ export function nutrition({
     root.append(
       button('← ' + t[8], () => {
         selected = null;
+        savedAmount = '100';
         render();
       })
     );
@@ -417,30 +472,105 @@ export function nutrition({
     const box = card();
 
     const name = input('text', t[20]);
+
     name.value = food.name || '';
+    name.maxLength = 200;
 
     const amount = input('number', t[6]);
+
     amount.min = '0.1';
     amount.step = 'any';
-    amount.value = '100';
+    amount.value = savedAmount;
 
     const amountLabel = el('label', t[6]);
 
+    const basisSelect = el('select');
+
+    basisSelect.style.cssText = `
+      width:100%;
+      min-width:0;
+      padding:12px;
+      margin:8px 0;
+      background:#101010;
+      color:#f5f0e6;
+      border:1px solid #665437;
+      border-radius:12px;
+      font-size:16px;
+      box-sizing:border-box;
+    `;
+
+    const grams = el('option', '100 g');
+    grams.value = 'g';
+
+    const ml = el('option', '100 ml');
+    ml.value = 'ml';
+
+    basisSelect.append(grams, ml);
+
+    basisSelect.value =
+      food.basis === '100ml'
+        ? 'ml'
+        : 'g';
+
+    const unknownBasis =
+      food.basis === '100g-or-100ml' &&
+      (
+        food.source === 'Open Food Facts' ||
+        food.originalSource === 'Open Food Facts'
+      );
+
+    const fixedBasis =
+      food.source === 'standard' ||
+      (
+        food.source === 'Open Food Facts' &&
+        !unknownBasis
+      );
+
+    basisSelect.disabled = fixedBasis;
+
+    const heading = el('h3');
+
+    let basisConfirmed = null;
+
     box.append(
       name,
+      basisSelect
+    );
+
+    if (unknownBasis) {
+      basisConfirmed = input('checkbox', '');
+
+      basisConfirmed.style.width = 'auto';
+
+      const confirmation = el('label');
+
+      confirmation.append(
+        basisConfirmed,
+        document.createTextNode(
+          ' ' + t[24]
+        )
+      );
+
+      box.append(confirmation);
+    }
+
+    box.append(
       amountLabel,
       amount,
-      el('h3', t[22])
+      heading
     );
 
     const fields = {};
 
     foodMetrics.forEach((key, index) => {
-      const label = el('label', t[13 + index]);
+      const label = el(
+        'label',
+        t[13 + index]
+      );
 
       const field = input(
         'number',
-        t[23]
+        t[22]
       );
 
       field.min = '0';
@@ -449,59 +579,42 @@ export function nutrition({
       const value = food.nutrients?.[key];
 
       field.value =
-        value == null ? '' : String(value);
+        value == null
+          ? ''
+          : String(value);
 
       fields[key] = field;
 
       box.append(label, field);
     });
 
-    let basisConfirmed = null;
-    let basisSelect = null;
-
-    if (food.source === 'Open Food Facts') {
-      box.append(el('p', t[25]));
-
-      basisSelect = el('select');
-
-      const grams = el('option', '100 g');
-      grams.value = 'g';
-
-      const ml = el('option', '100 ml');
-      ml.value = 'ml';
-
-      basisSelect.append(grams, ml);
-
-      basisConfirmed = input('checkbox', '');
-
-      basisConfirmed.style.width = 'auto';
-
-      const confirmation = el('label', t[25]);
-
-      confirmation.append(basisConfirmed);
-
-      basisSelect.onchange = () => {
-        basisConfirmed.checked = false;
-
-        amountLabel.textContent =
-          basisSelect.value === 'ml'
-            ? t[6].replace('(g)', '(ml)')
-            : t[6];
-
-        amount.placeholder =
-          amountLabel.textContent;
-      };
-
-      box.append(basisSelect, confirmation);
-    }
-
+    const qualityRoot = el('div');
     const preview = card();
 
-    function values() {
+    function updateBasis() {
+      const unit = basisSelect.value;
+
+      amountLabel.textContent =
+        t[6] + ' (' + unit + ')';
+
+      amount.placeholder =
+        amountLabel.textContent;
+
+      heading.textContent =
+        t[21] + ' 100 ' + unit;
+    }
+
+    function readNutrients() {
       const nutrients = {};
 
       for (const key of foodMetrics) {
-        const raw = fields[key].value.trim();
+        const field = fields[key];
+
+        if (field.validity.badInput) {
+          throw Error(t[25]);
+        }
+
+        const raw = field.value.trim();
 
         if (raw === '') {
           nutrients[key] = null;
@@ -510,23 +623,103 @@ export function nutrition({
 
         const n = Number(raw);
 
-        if (!Number.isFinite(n) || n < 0) {
-          throw Error('Invalid nutrition value');
+        if (
+          !Number.isFinite(n) ||
+          n < 0
+        ) {
+          throw Error(t[25]);
         }
 
         nutrients[key] = n;
       }
 
+      return nutrients;
+    }
+
+    function values() {
+      const quantity = Number(amount.value);
+
+      if (
+        amount.validity.badInput ||
+        !Number.isFinite(quantity) ||
+        quantity < 0.1
+      ) {
+        throw Error(t[25]);
+      }
+
       return calculateNutrition(
-        { nutrients },
-        Number(amount.value)
+        {
+          nutrients: readNutrients()
+        },
+        quantity
       );
+    }
+
+    function snapshot(custom = false) {
+      if (
+        basisConfirmed &&
+        !basisConfirmed.checked
+      ) {
+        throw Error(t[24]);
+      }
+
+      return createFoodSnapshot({
+        food,
+        name: name.value,
+        fields,
+        amountUnit: basisSelect.value,
+        custom
+      });
     }
 
     function updatePreview() {
       preview.replaceChildren();
 
+      qualityRoot.replaceChildren();
+
       try {
+        const nutrients = readNutrients();
+
+        const changed =
+          name.value.trim() !== food.name ||
+          foodMetrics.some(
+            key =>
+              (food.nutrients?.[key] ?? null) !==
+              nutrients[key]
+          ) ||
+          (
+            ['100g', '100ml'].includes(food.basis) &&
+            food.basis !==
+              (basisSelect.value === 'ml'
+                ? '100ml'
+                : '100g')
+          );
+
+        const originalSource =
+          food.originalSource ||
+          food.source ||
+          'manual';
+
+        const modified =
+          food.modified === true ||
+          food.quality === 'modified' ||
+          (
+            changed &&
+            originalSource !== 'manual'
+          );
+
+        qualityRoot.append(
+          foodQualityInfo({
+            ...food,
+            nutrients,
+            modified,
+            originalSource,
+            quality: modified
+              ? 'modified'
+              : food.quality
+          }, lang)
+        );
+
         const calculated = values();
 
         foodMetrics.forEach((key, index) => {
@@ -540,7 +733,9 @@ export function nutrition({
                 value == null
                   ? '—'
                   : value +
-                    (key === 'kcal' ? ' kcal' : ' g')
+                    (key === 'kcal'
+                      ? ' kcal'
+                      : ' g')
               )
             )
           );
@@ -551,7 +746,21 @@ export function nutrition({
       }
     }
 
-    amount.oninput = updatePreview;
+    basisSelect.onchange = () => {
+      if (basisConfirmed) {
+        basisConfirmed.checked = false;
+      }
+
+      updateBasis();
+      updatePreview();
+    };
+
+    name.oninput = updatePreview;
+
+    amount.oninput = () => {
+      savedAmount = amount.value;
+      updatePreview();
+    };
 
     Object.values(fields).forEach(field => {
       field.oninput = updatePreview;
@@ -559,6 +768,7 @@ export function nutrition({
 
     const saveButton = button(
       t[7],
+
       async () => {
         if (!alive() || busy) return;
 
@@ -568,21 +778,14 @@ export function nutrition({
             return;
           }
 
-          if (
-            basisConfirmed &&
-            !basisConfirmed.checked
-          ) {
-            basisConfirmed.focus();
-            return;
-          }
-
           const calculated = values();
+          const item = snapshot();
 
           if (
             Object.values(calculated)
               .every(value => value === null)
           ) {
-            throw Error(t[23]);
+            throw Error(t[22]);
           }
 
           busy = true;
@@ -590,35 +793,54 @@ export function nutrition({
 
           await add({
             id: crypto.randomUUID(),
+
             date: new Date()
               .toLocaleDateString('sv-SE'),
 
-            
-            name: name.value.trim(),
-            amount: Number(amount.value),
-            amountUnit:
-              basisSelect?.value ||
-              (food.basis === '100ml'
-                ? 'ml'
-                : 'g'),
+            name: item.name,
 
-            foodSnapshot: snapshot(),
+            amount: Number(amount.value),
+
+            amountUnit: basisSelect.value,
+
+            foodSnapshot: item,
 
             values: calculated,
-            source: food.source || 'manual',
-            barcode: food.barcode || null
 
+            source: item.source,
+
+            originalSource:
+              item.originalSource,
+
+            sourceUrl:
+              item.sourceUrl || '',
+
+            quality: item.quality,
+
+            estimated:
+              item.estimated === true,
+
+            modified:
+              item.modified === true,
+
+            barcode:
+              item.barcode || null
           });
 
           if (!alive()) return;
 
           selected = null;
+          savedAmount = '100';
           notice = '';
+
           render();
 
         } catch (error) {
           if (alive()) {
-            alert(t[24] + ': ' + error.message);
+            alert(
+              t[23] + ': ' +
+              error.message
+            );
           }
 
         } finally {
@@ -632,57 +854,6 @@ export function nutrition({
     saveButton.style.color = '#101010';
     saveButton.style.width = '100%';
 
-    if (food.estimated) {
-      box.append(el('p', t[21]));
-    }
-
-    if (food.sourceUrl) {
-      try {
-        const url = new URL(food.sourceUrl);
-
-        if (url.protocol === 'https:') {
-          const link = el('a', 'Open Food Facts');
-
-          link.href = url.href;
-          link.target = '_blank';
-          link.rel = 'noopener noreferrer';
-          link.style.color = '#c9a76a';
-
-          box.append(link);
-        }
-      } catch {}
-    }
-
-    
-    if (food.basis === '100ml') {
-      amountLabel.textContent =
-        t[6].replace('(g)', '(ml)');
-
-      amount.placeholder =
-        amountLabel.textContent;
-    }
-
-    function snapshot(custom = false) {
-      if (
-        basisConfirmed &&
-        !basisConfirmed.checked
-      ) {
-        throw Error(t[25]);
-      }
-
-      return createFoodSnapshot({
-        food,
-        name: name.value,
-        fields,
-        amountUnit:
-          basisSelect?.value ||
-          (food.basis === '100ml'
-            ? 'ml'
-            : 'g'),
-        custom
-      });
-    }
-
     async function saveToLibrary(action) {
       if (!alive() || busy) return;
 
@@ -690,6 +861,8 @@ export function nutrition({
         const item = snapshot(
           action === 'saveCustom'
         );
+
+        savedAmount = amount.value;
 
         busy = true;
 
@@ -702,14 +875,20 @@ export function nutrition({
         }
 
       } catch (error) {
-        if (alive()) alert(error.message);
+        if (alive()) {
+          alert(error.message);
+        }
 
       } finally {
         busy = false;
       }
     }
 
-    box.append(preview, saveButton);
+    box.append(
+      qualityRoot,
+      preview,
+      saveButton
+    );
 
     if (getLibrary && changeLibrary) {
       const favorite = getLibrary()
@@ -738,9 +917,9 @@ export function nutrition({
       );
     }
 
-
     root.append(box);
 
+    updateBasis();
     updatePreview();
   }
 
@@ -769,23 +948,33 @@ export function nutrition({
     scanButton.style.color = '#101010';
     scanButton.style.width = '100%';
 
+    scanButton.disabled = searching;
+
+    const onlineButton = button(
+      t[3],
+      onlineSearch
+    );
+
+    onlineButton.disabled = searching;
+
     root.append(
       search,
       scanButton,
-      button(t[3], onlineSearch),
+      onlineButton,
 
       button(t[5], () => {
         choose({
           name: '',
           source: 'manual',
+          basis: '100g',
           nutrients: {}
         });
       })
     );
 
-    if (notice) {
-      root.append(el('p', notice));
-    }
+    const status = el('p', notice);
+
+    root.append(status);
 
     if (getLibrary && changeLibrary) {
       const libraryRoot = el('div');
@@ -814,7 +1003,10 @@ export function nutrition({
         : searchStandardFoods(query, lang);
 
       results.append(
-        el('h3', onlineMode ? t[3] : t[4])
+        el(
+          'h3',
+          onlineMode ? t[3] : t[4]
+        )
       );
 
       if (!foods.length) {
@@ -829,9 +1021,17 @@ export function nutrition({
 
     search.oninput = () => {
       requestId++;
+
+      searching = false;
       query = search.value;
       onlineMode = false;
       notice = '';
+
+      status.textContent = '';
+
+      scanButton.disabled = false;
+      onlineButton.disabled = false;
+
       renderResults();
     };
 
@@ -863,12 +1063,25 @@ export function nutrition({
           item.values?.kcal == null
             ? '— kcal'
             : item.values.kcal + ' kcal'
-        ),
+        )
+      );
 
+      if (item.foodSnapshot) {
+        box.append(
+          foodQualityInfo(
+            item.foodSnapshot,
+            lang
+          )
+        );
+      }
+
+      box.append(
         button(t[12], async () => {
           if (!alive() || busy) return;
 
-          if (!confirm(t[12] + '?')) return;
+          if (!confirm(t[12] + '?')) {
+            return;
+          }
 
           busy = true;
 
@@ -878,7 +1091,9 @@ export function nutrition({
             if (alive()) render();
 
           } catch (error) {
-            if (alive()) alert(error.message);
+            if (alive()) {
+              alert(error.message);
+            }
 
           } finally {
             busy = false;
@@ -893,6 +1108,7 @@ export function nutrition({
   render();
 
   return () => {
+    stopped = true;
     requestId++;
     closeBarcodeScanner();
   };
