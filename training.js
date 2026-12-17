@@ -12,3 +12,25 @@ function change(e){let x=e.target,d=data();if(x.id==='tr-select'){selected=x.val
 document.addEventListener('input',e=>{if(root()&&root().contains(e.target)&& (e.target.dataset.draft||e.target.dataset.ex))change(e)});document.addEventListener('change',e=>{if(root()?.contains(e.target))change(e)});
 document.addEventListener('click',e=>{let b=e.target.closest('[data-tr]');if(!b||!root()?.contains(b))return;let a=b.dataset.tr,d=data(),p=d.plans.find(p=>p.id===b.dataset.id);if(a.startsWith('tab'))tab=+a.slice(3);if(a==='new')draft={id:id(),name:'',exercises:[{name:'',count:3,reps:10,kg:0,rest:180}]};if(a==='edit'&&p)draft=copy(p);if(a==='add')draft.exercises.push({name:'',count:3,reps:10,kg:0,rest:180});if(a==='remove')draft.exercises.splice(+b.dataset.i,1);if(a==='cancel')draft=null;if(a==='save'){if(!draft.name.trim()||!draft.exercises.length||draft.exercises.some(e=>!e.name.trim())){root().querySelector('input:invalid')?.focus();return}d.plans=d.plans.filter(p=>p.id!==draft.id);d.plans.push(draft);draft=null}if(a==='delete'&&confirm(t(28)))d.plans=d.plans.filter(p=>p.id!==b.dataset.id);if(a==='start'&&p&&!d.active){let last=d.history.find(w=>w.planId===p.id);d.active={id:id(),planId:p.id,name:p.name,start:Date.now(),rest:p.exercises[0].rest,until:0,exercises:p.exercises.map(e=>({name:e.name,rest:e.rest,sets:Array.from({length:e.count},(_,j)=>{let old=last?.exercises.find(x=>x.name===e.name)?.sets[j];return {kg:old?.done?old.kg:e.kg,reps:old?.done?old.reps:e.reps,done:false}})}))}}if(a==='rest'&&d.active)d.active.until=Date.now()+d.active.rest*1000;if(a==='skip'&&d.active)d.active.until=0;if(a==='finish'&&d.active){d.history.unshift({...d.active,end:Date.now()});d.active=null;tab=1}if(a==='discard'&&confirm(t(29)))d.active=null;if(a==='delhistory'&&confirm(t(30)))d.history=d.history.filter(w=>w.id!==b.dataset.id);persist()});return {render,title:()=>t(0),reset:()=>{draft=null;tab=0;selected=''}};
 }
+
+// GraceFuel 92.1 integration
+
+import {
+  trainingExtras
+} from './training-extras.js';
+
+const training92 = training;
+
+training = function(options) {
+  const original = training92(options);
+  const extras = trainingExtras(options);
+
+  return {
+    ...original,
+
+    render() {
+      original.render();
+      extras.enhance();
+    }
+  };
+};
