@@ -15,6 +15,7 @@ const files = [
   './index.html',
   './style.css',
   './app.js',
+  './data-export.js',
   './config.js',
   './manifest.json',
   './icon.png',
