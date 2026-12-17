@@ -2190,3 +2190,121 @@ document.addEventListener('click', async event => {
   }
 
 }, true);
+
+// GraceFuel 95.7 - Deletion recovery
+
+const deletionRecoveryLabels = {
+  de: [
+    'Kontolöschung unterbrochen',
+    'Deine Kontolöschung wurde begonnen. Bitte setze sie fort.',
+    'Kontolöschung fortsetzen'
+  ],
+  en: [
+    'Account deletion interrupted',
+    'Please complete your account deletion.',
+    'Continue account deletion'
+  ],
+  ru: [
+    'Удаление аккаунта прервано',
+    'Пожалуйста, завершите удаление аккаунта.',
+    'Продолжить удаление'
+  ],
+  es: [
+    'Eliminación interrumpida',
+    'Completa la eliminación de tu cuenta.',
+    'Continuar eliminación'
+  ],
+  fr: [
+    'Suppression interrompue',
+    'Veuillez terminer la suppression du compte.',
+    'Continuer la suppression'
+  ],
+  pt: [
+    'Exclusão interrompida',
+    'Conclua a exclusão da sua conta.',
+    'Continuar exclusão'
+  ]
+};
+
+let deletionRecoveryUid = null;
+let deletionRecoveryGeneration = -1;
+
+const renderBeforeDeletionRecovery = render;
+
+render = function (...args) {
+  const result =
+    renderBeforeDeletionRecovery.apply(this, args);
+
+  if (!ownerReady()) return result;
+
+  const uid = user.uid;
+  const generation = authGeneration;
+
+  function showRecovery() {
+    if (
+      !ownerReady() ||
+      user.uid !== uid ||
+      authGeneration !== generation
+    ) return;
+
+    const view = document.getElementById('view');
+
+    if (!view) return;
+
+    stopPrayers();
+    stopNutrition();
+    closeBibleOverlays();
+
+    const l =
+      deletionRecoveryLabels[state.lang] ||
+      deletionRecoveryLabels.en;
+
+    const title = document.createElement('h2');
+    title.textContent = l[0];
+
+    const info = document.createElement('p');
+    info.textContent = l[1];
+
+    const button = document.createElement('button');
+
+    button.type = 'button';
+    button.id = 'deleteAccount';
+    button.textContent = l[2];
+    button.className = 'primary-action';
+    button.style.color = '#ef7777';
+
+    view.replaceChildren(title, info, button);
+  }
+
+  if (
+    deletionRecoveryUid === uid &&
+    deletionRecoveryGeneration === generation
+  ) {
+    showRecovery();
+    return result;
+  }
+
+  api.getDocFromServer(
+    api.doc(api.db, 'accountDeletions', uid)
+  ).then(snapshot => {
+    if (
+      !ownerReady() ||
+      user.uid !== uid ||
+      authGeneration !== generation
+    ) return;
+
+    if (snapshot.exists()) {
+      deletionRecoveryUid = uid;
+      deletionRecoveryGeneration = generation;
+
+      showRecovery();
+    }
+
+  }).catch(error => {
+    console.error(error);
+  });
+
+  return result;
+};
+
+render();
