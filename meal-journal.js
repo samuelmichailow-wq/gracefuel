@@ -435,4 +435,95 @@ export function updateFullMealEntry(
 
     return next;
   });
+const originalMealUpdate = updateMealEntry;
+
+updateMealEntry = function (
+  entries,
+  id,
+  changes
+) {
+  const updated = originalMealUpdate(
+    entries,
+    id,
+    changes
+  );
+
+  return updated.map(entry => {
+    if (entry.id !== id) {
+      return entry;
+    }
+
+    const next = { ...entry };
+
+    if (changes.amount !== undefined) {
+      const amount = Number(
+        changes.amount
+      );
+
+      if (
+        !Number.isFinite(amount) ||
+        amount <= 0
+      ) {
+        throw Error('Invalid amount');
+      }
+
+      if (
+        !['g', 'ml'].includes(
+          changes.amountUnit
+        )
+      ) {
+        throw Error('Invalid unit');
+      }
+
+      next.amount = amount;
+      next.amountUnit =
+        changes.amountUnit;
+    }
+
+    if (changes.values) {
+      const values = {
+        ...entry.values
+      };
+
+      for (const key of [
+        'kcal',
+        'protein',
+        'carbs',
+        'fat',
+        'sugar',
+        'fiber',
+        'salt'
+      ]) {
+        if (
+          !Object.prototype.hasOwnProperty.call(
+            changes.values,
+            key
+          )
+        ) continue;
+
+        const value = changes.values[key];
+
+        if (
+          value !== null &&
+          (
+            typeof value !== 'number' ||
+            !Number.isFinite(value) ||
+            value < 0
+          )
+        ) {
+          throw Error(
+            'Invalid nutrition value'
+          );
+        }
+
+        values[key] = value;
+      }
+
+      next.values = values;
+    }
+
+    return next;
+  });
+};
+
 }
