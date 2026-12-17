@@ -1854,3 +1854,158 @@ render = function () {
 };
 
 render();
+
+import { exportPersonalData } from './data-export.js';
+
+const exportLabels = {
+  de: [
+    'Meine Daten exportieren',
+    'Export wird erstellt …',
+    'Export wurde bereitgestellt.',
+    'Export fehlgeschlagen.',
+    'Die Datei enthält persönliche Daten. Möchtest du sie herunterladen?'
+  ],
+  en: [
+    'Export my data',
+    'Preparing export …',
+    'Export is ready.',
+    'Export failed.',
+    'This file contains personal data. Download it?'
+  ],
+  ru: [
+    'Экспорт моих данных',
+    'Подготовка экспорта …',
+    'Экспорт готов.',
+    'Ошибка экспорта.',
+    'Файл содержит личные данные. Скачать его?'
+  ],
+  es: [
+    'Exportar mis datos',
+    'Preparando exportación …',
+    'Exportación lista.',
+    'Error de exportación.',
+    'El archivo contiene datos personales. ¿Descargarlo?'
+  ],
+  fr: [
+    'Exporter mes données',
+    'Préparation de l’export …',
+    'Export disponible.',
+    'Échec de l’export.',
+    'Ce fichier contient des données personnelles. Le télécharger ?'
+  ],
+  pt: [
+    'Exportar meus dados',
+    'Preparando exportação …',
+    'Exportação pronta.',
+    'Falha na exportação.',
+    'O arquivo contém dados pessoais. Baixar?'
+  ]
+};
+
+let personalExportBusy = false;
+
+function mountPersonalExport() {
+  if (
+    page !== 7 ||
+    !accountReady ||
+    deleting ||
+    !user?.emailVerified ||
+    !api ||
+    api.auth.currentUser?.uid !== user.uid
+  ) return;
+
+  const menu = document.querySelector('.profile-menu');
+
+  if (!menu || menu.querySelector('#gf-data-export')) {
+    return;
+  }
+
+  const labels =
+    exportLabels[state.lang] || exportLabels.en;
+
+  const button = document.createElement('button');
+
+  button.type = 'button';
+  button.id = 'gf-data-export';
+  button.textContent = labels[0];
+  button.disabled = personalExportBusy;
+
+  button.addEventListener('click', async event => {
+    event.stopPropagation();
+
+    if (personalExportBusy) return;
+
+    const uid = user?.uid;
+    const generation = authGeneration;
+
+    const valid = () =>
+      accountReady &&
+      !deleting &&
+      page === 7 &&
+      authGeneration === generation &&
+      user?.uid === uid &&
+      api.auth.currentUser?.uid === uid &&
+      api.auth.currentUser?.emailVerified === true;
+
+    if (!valid()) return;
+
+    if (!confirm(labels[4])) return;
+
+    personalExportBusy = true;
+    button.disabled = true;
+    button.textContent = labels[1];
+
+    try {
+      const storage = await waitForStorage(state);
+
+      if (
+        !valid() ||
+        storage.error ||
+        storage.pending
+      ) {
+        throw new Error('Storage not ready');
+      }
+
+      await exportPersonalData({
+        api,
+        valid
+      });
+
+      if (valid()) alert(labels[2]);
+
+    } catch (error) {
+      console.error(error);
+
+      if (valid()) alert(labels[3]);
+
+    } finally {
+      personalExportBusy = false;
+
+      const currentButton =
+        document.getElementById('gf-data-export');
+
+      if (currentButton) {
+        currentButton.disabled = false;
+        currentButton.textContent =
+          (exportLabels[state.lang] ||
+           exportLabels.en)[0];
+      }
+    }
+  });
+
+  menu.appendChild(button);
+}
+
+const renderBeforePersonalExport = render;
+
+render = function(...args) {
+  const result = renderBeforePersonalExport.apply(
+    this, args
+  );
+
+  mountPersonalExport();
+
+  return result;
+};
+
+mountPersonalExport();
