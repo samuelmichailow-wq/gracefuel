@@ -235,3 +235,84 @@ export const libraryLabels = {
     'Remover alimento'
   ]
 };
+
+import {
+  foodQuality
+} from './food-database.js';
+
+// GraceFuel Version 90.1
+
+const previousNormalizeFood =
+  normalizeFood;
+
+normalizeFood = function (food) {
+  const item =
+    previousNormalizeFood(food);
+
+  let sourceUrl = '';
+
+  try {
+    const url = new URL(
+      food.sourceUrl || ''
+    );
+
+    if (url.protocol === 'https:') {
+      sourceUrl = url.href.slice(
+        0,
+        1000
+      );
+    }
+  } catch {}
+
+  return {
+    ...item,
+
+    source: item.source.slice(0, 100),
+
+    sourceUrl,
+
+    barcode: item.barcode
+      ? item.barcode.slice(0, 32)
+      : null,
+
+    quality: foodQuality(food),
+
+    modified:
+      food.modified === true ||
+      food.quality === 'modified',
+
+    verified: false,
+
+    originalSource: String(
+      food.originalSource ||
+      food.source ||
+      'manual'
+    ).slice(0, 100)
+  };
+};
+
+const previousLibraryUpdate =
+  updateFoodLibrary;
+
+updateFoodLibrary = function (
+  state,
+  action,
+  food
+) {
+  const library =
+    previousLibraryUpdate(
+      state,
+      action,
+      food
+    );
+
+  if (action === 'removeCustom') {
+    library.recent =
+      library.recent.filter(
+        item =>
+          item.id !== String(food.id)
+      );
+  }
+
+  return library;
+};
