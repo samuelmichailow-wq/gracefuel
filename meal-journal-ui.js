@@ -1,4 +1,5 @@
 
+
 import {
   mealTypes,
   mealLabels,
@@ -10,6 +11,10 @@ import {
   mealTotals,
   entriesForDate
 } from './meal-journal.js';
+
+import {
+  mealEditFields
+} from './meal-edit.js';
 
 export function mealJournalUI({
   root,
@@ -36,12 +41,7 @@ export function mealJournalUI({
 
   let busy = false;
 
-  const icons = [
-    '☀',
-    '◉',
-    '☾',
-    '◇'
-  ];
+  const icons = ['☀', '◉', '☾', '◇'];
 
   const alive = () =>
     root.isConnected && valid();
@@ -132,6 +132,8 @@ export function mealJournalUI({
     try {
       await action();
 
+      if (alive()) render();
+
     } catch (error) {
       if (alive()) {
         alert(error.message);
@@ -139,8 +141,6 @@ export function mealJournalUI({
 
     } finally {
       busy = false;
-
-      if (alive()) render();
     }
   }
 
@@ -189,29 +189,62 @@ export function mealJournalUI({
       el('label', t[14]),
       dateField,
       el('label', t[6]),
-      mealField,
+      mealField
+    );
 
-      button(t[8], () => {
+    const nutritionFields = el('div');
+
+    box.append(nutritionFields);
+
+    const editor = mealEditFields({
+      root: nutritionFields,
+      entry,
+      lang
+    });
+
+    const saveButton = button(
+      t[8],
+
+      () => {
+        if (!alive() || busy) return;
+
         if (!name.value.trim()) {
           name.focus();
           return;
         }
 
-        if (!validMealDate(dateField.value)) {
+        if (
+          !validMealDate(dateField.value)
+        ) {
           dateField.focus();
           return;
         }
 
-        perform(() =>
-          update(entry.id, {
+        perform(async () => {
+          const changes =
+            editor.getChanges();
+
+          await update(entry.id, {
             name: name.value.trim(),
             date: dateField.value,
-            meal: mealField.value
-          })
-        );
-      }),
+            meal: mealField.value,
+            ...changes
+          });
+        });
+      }
+    );
 
-      button('×', render)
+    saveButton.style.background =
+      '#c9a76a';
+
+    saveButton.style.color =
+      '#101010';
+
+    box.append(
+      saveButton,
+      button('×', () => {
+        if (!busy) render();
+      })
     );
   }
 
@@ -234,7 +267,23 @@ export function mealJournalUI({
     `;
 
     box.append(
-      el('strong', entry.name),
+      el('strong', entry.name)
+    );
+
+    if (
+      typeof entry.amount === 'number' &&
+      entry.amount > 0
+    ) {
+      box.append(
+        el(
+          'p',
+          entry.amount + ' ' +
+          (entry.amountUnit || 'g')
+        )
+      );
+    }
+
+    box.append(
       el('p', summary([entry])),
 
       button(t[7], () => {
@@ -242,6 +291,8 @@ export function mealJournalUI({
       }),
 
       button('×', () => {
+        if (!alive() || busy) return;
+
         if (confirm(entry.name + '?')) {
           perform(() => remove(entry.id));
         }
@@ -312,12 +363,18 @@ export function mealJournalUI({
 
     root.append(el('h2', t[4]));
 
-    const dateField = input('date', date);
+    const dateField = input(
+      'date',
+      date
+    );
 
     dateField.max = localDate();
 
     dateField.onchange = () => {
-      if (!validMealDate(dateField.value)) {
+      if (
+        busy ||
+        !validMealDate(dateField.value)
+      ) {
         dateField.value = date;
         return;
       }
@@ -333,7 +390,8 @@ export function mealJournalUI({
       );
     });
 
-    next.disabled = date === localDate();
+    next.disabled =
+      date === localDate();
 
     navigation.append(
       button('←', () => {
@@ -349,7 +407,10 @@ export function mealJournalUI({
       next
     );
 
-    root.append(dateField, navigation);
+    root.append(
+      dateField,
+      navigation
+    );
 
     const entries = get() || [];
 
