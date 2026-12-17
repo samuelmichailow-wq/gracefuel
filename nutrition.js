@@ -1,5 +1,14 @@
 
 import {
+  foodLibraryUI,
+  createFoodSnapshot
+} from './food-library-ui.js';
+
+import {
+  libraryLabels
+} from './food-library.js';
+
+import {
   searchStandardFoods,
   searchOnlineFoods,
   lookupBarcode,
