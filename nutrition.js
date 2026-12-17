@@ -696,6 +696,21 @@ export function nutrition({
       root.append(el('p', notice));
     }
 
+    if (getLibrary && changeLibrary) {
+      const libraryRoot = el('div');
+
+      root.append(libraryRoot);
+
+      foodLibraryUI({
+        root: libraryRoot,
+        lang,
+        get: getLibrary,
+        change: changeLibrary,
+        choose,
+        valid: alive
+      });
+    }
+
     const results = el('div');
 
     root.append(results);
