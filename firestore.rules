@@ -27,6 +27,61 @@ service cloud.firestore {
       );
     }
 
+    function validPrivacyConsent(d) {
+      return d.keys().hasAll([
+          'version',
+          'minimumAgeConfirmed',
+          'privacyNotice',
+          'healthConsent',
+          'religiousConsent',
+          'language',
+          'updatedAt'
+        ])
+
+        && d.keys().hasOnly([
+          'version',
+          'minimumAgeConfirmed',
+          'privacyNotice',
+          'healthConsent',
+          'religiousConsent',
+          'language',
+          'updatedAt'
+        ])
+
+        && d.version == 'draft-1'
+
+        && d.minimumAgeConfirmed == true
+
+        && d.privacyNotice is bool
+
+        && d.healthConsent == false
+
+        && d.religiousConsent == false
+
+        && validLanguage(d.language)
+
+        && d.updatedAt == request.time;
+    }
+
+    match /privacyConsents/{uid} {
+
+      allow get: if isOwner(uid);
+
+      allow list: if false;
+
+      allow create, update: if isOwner(uid)
+
+        && !accountDeleting(uid)
+
+        && !accountDeletingAfter(uid)
+
+        && validPrivacyConsent(
+          request.resource.data
+        );
+
+      allow delete: if isOwner(uid);
+    }
+
     function isAdmin() {
       return isVerified()
         && !accountDeleting(request.auth.uid)
