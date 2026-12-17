@@ -16,6 +16,21 @@ import {
   mealEditFields
 } from './meal-edit.js';
 
+import {
+  recipePortionEditor
+} from './recipe-tools.js';
+
+// GraceFuel Version 87
+
+const portionLabels = {
+  de: 'Portion(en)',
+  en: 'Serving(s)',
+  ru: 'Порции',
+  es: 'Porciones',
+  fr: 'Portions',
+  pt: 'Porções'
+};
+
 export function mealJournalUI({
   root,
   lang = 'de',
@@ -47,7 +62,8 @@ export function mealJournalUI({
     root.isConnected && valid();
 
   function el(tag, text) {
-    const node = document.createElement(tag);
+    const node =
+      document.createElement(tag);
 
     if (text !== undefined) {
       node.textContent = text;
@@ -60,7 +76,12 @@ export function mealJournalUI({
     const b = el('button', text);
 
     b.type = 'button';
-    b.onclick = action;
+
+    b.onclick = () => {
+      if (alive() && !busy) {
+        action();
+      }
+    };
 
     b.style.cssText = `
       padding:10px;
@@ -196,11 +217,22 @@ export function mealJournalUI({
 
     box.append(nutritionFields);
 
-    const editor = mealEditFields({
-      root: nutritionFields,
-      entry,
-      lang
-    });
+    // Select the correct editor.
+
+    const editor =
+      entry.source === 'recipe'
+
+        ? recipePortionEditor({
+            root: nutritionFields,
+            entry,
+            lang
+          })
+
+        : mealEditFields({
+            root: nutritionFields,
+            entry,
+            lang
+          });
 
     const saveButton = button(
       t[8],
@@ -242,9 +274,7 @@ export function mealJournalUI({
 
     box.append(
       saveButton,
-      button('×', () => {
-        if (!busy) render();
-      })
+      button('×', render)
     );
   }
 
@@ -271,6 +301,22 @@ export function mealJournalUI({
     );
 
     if (
+      entry.source === 'recipe' &&
+      Number.isFinite(entry.portions) &&
+      entry.portions > 0
+    ) {
+      box.append(
+        el(
+          'p',
+          entry.portions + ' ' +
+          (
+            portionLabels[lang] ||
+            portionLabels.de
+          )
+        )
+      );
+
+    } else if (
       typeof entry.amount === 'number' &&
       entry.amount > 0
     ) {
@@ -291,8 +337,6 @@ export function mealJournalUI({
       }),
 
       button('×', () => {
-        if (!alive() || busy) return;
-
         if (confirm(entry.name + '?')) {
           perform(() => remove(entry.id));
         }
@@ -482,3 +526,4 @@ export function mealJournalUI({
     })
   };
 }
+
