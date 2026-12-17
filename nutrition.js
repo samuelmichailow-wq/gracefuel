@@ -206,6 +206,9 @@ export function nutrition({
 }) {
   const t = labels[lang] || labels.de;
 
+  const lt = libraryLabels[lang] ||
+    libraryLabels.de;
+
   let selected = null;
   let query = '';
   let onlineResults = [];
