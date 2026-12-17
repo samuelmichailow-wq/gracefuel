@@ -197,8 +197,12 @@ export function nutrition({
   lang = 'de',
   get,
   add,
+  
   remove,
+  getLibrary,
+  changeLibrary,
   valid = () => true
+
 }) {
   const t = labels[lang] || labels.de;
 
