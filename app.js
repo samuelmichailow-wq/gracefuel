@@ -32,102 +32,7 @@ let accountReady=!firebaseConfig, authGeneration=0;
 initializeStorage(state);
 const tr=training({get:()=>state,save,esc,root:()=>document.querySelector('#training-root')});
 function render(){document.documentElement.lang=state.lang;$('#verse').innerHTML=`<small>${refs[idx()]} · paraphrase</small><p>${faith[state.lang][idx()]}</p>`;$('#nav').innerHTML=[...words[state.lang].slice(0,6),tr.title()].map((s,i)=>`<button data-page="${i}" class="${page===i?'active':''}">${s}</button>`).join('');let v=$('#view');v.innerHTML=`<h2>${page===6?tr.title():t(page)}</h2>`;if(page===6){v.innerHTML+='<div id="training-root"></div>';tr.render();return};if(page===0)v.innerHTML+=overview(day());if(page===1)v.innerHTML+=`<form id="food"><label>${t(19)}<input name="name" required></label><label>${t(20)}<input name="amount" type="number" min="1" value="100" required></label><input id="barcode" placeholder="EAN / UPC"><button type="button" id="lookup">${t(21)}</button><p class="muted">Nutrition per 100 g · water, creatine, weight: absolute</p>${metrics.map(k=>`<label>${name(k)} (${unit(k)})<input name="${k}" type="number" min="0" step="any" value="0"></label>`).join('')}<button>${t(6)}</button></form>`+state.entries.filter(e=>e.date===day()).map(e=>`<article>${esc(e.name)} · ${e.values.kcal||0} kcal <button data-delete="${e.id}">${t(11)}</button></article>`).join('');if(page===2)v.innerHTML+=`<h3>${t(10)}</h3><p>${faith[state.lang][3]}</p><h3>${t(23)}</h3><p>${faith[state.lang][4]}</p><button id="favorite">♡ ${t(22)}</button><p>${state.favorites.map(i=>esc(faith[state.lang][i])).join(' · ')}</p><h3>${t(9)}</h3><form id="journal"><textarea required name="note"></textarea><button>${t(6)}</button></form>`+state.journal.map(j=>`<article>${esc(j.date)} — ${esc(j.note)} <button data-note="${j.id}">${t(11)}</button></article>`).join('');if(page===3)v.innerHTML+=Array.from({length:7},(_,i)=>{let d=new Date();d.setDate(d.getDate()-i);let s=d.toLocaleDateString('sv-SE');return `<h3>${s}</h3>${overview(s)}`}).join('');if(page===4)v.innerHTML+=`<select id="language">${langs.map((l,i)=>`<option value="${l}" ${l===state.lang?'selected':''}>${['Deutsch','English','Русский','Español','Français','Português'][i]}</option>`).join('')}</select><h3>${t(8)}</h3><form id="goals">${metrics.map(k=>`<label>${name(k)} (${unit(k)})<input name="${k}" type="number" min="0" step="any" value="${state.goals[k]||0}"></label>`).join('')}<button>${t(6)}</button></form>`;if(page===5)v.innerHTML+=!api?'<p>Local guest mode · Firebase setup required (README).</p>':user?`<p>${esc(user.email)} · ${user.emailVerified?'✓':'Verify your email, then sign in again.'}</p><button id="logout">${t(16)}</button><button id="deleteAccount">${t(18)}</button>`:`<form id="account"><label>${t(12)}<input name="email" type="email" required></label><label>${t(13)}<input name="password" type="password" minlength="6" required></label><button name="action" value="login">${t(15)}</button><button name="action" value="register">${t(14)}</button><button type="button" id="reset">${t(17)}</button></form>`;}
-document.addEventListener('click',async e=>{let b=e.target.closest('button');if(!b||deleting||!accountReady||b.dataset.tr!==undefined)return;try{if(b.dataset.page!==undefined){page=+b.dataset.page;render()}if(b.dataset.delete){state.entries=state.entries.filter(x=>x.id!==b.dataset.delete);await save();render()}if(b.dataset.note){state.journal=state.journal.filter(x=>x.id!==b.dataset.note);await save();render()}if(b.id==='favorite'){if(!state.favorites.includes(idx()))state.favorites.push(idx());await save();render()}if(b.id==='lookup'){let code=$('#barcode').value.trim();if(!/^\d{8,14}$/.test(code))throw Error('Invalid barcode');let r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+code+'.json');let j=await r.json();if(j.status!==1)throw Error('Product not found');let p=j.product,n=p.nutriments||{},f=$('#food');f.elements.name.value=p.product_name||code;for(let [k,key] of Object.entries({kcal:'energy-kcal',protein:'proteins',carbs:'carbohydrates',fat:'fat',sugar:'sugars',fiber:'fiber',salt:'salt'}))f.elements[k].value=n[key+'_100g']||0;msg('Open Food Facts · check values on packaging.')}if(b.id==='logout')await api.signOut(api.auth);if(b.id==='reset'){await api.sendPasswordResetEmail(api.auth,$('#account').elements.email.value);msg('Email requested.')}if(b.id==='deleteAccount'&&!deleting&&confirm(t(18)+'?')){
-  const account=api.auth.currentUser;
-  if(!account) return;
-  const pw=prompt(t(13));
-  if(!pw)return;
-  deleting=true;
-  b.disabled=true;
-  try{
-    await api.reauthenticateWithCredential(account,api.EmailAuthProvider.credential(account.email,pw));
-    await account.reload();
-    await account.getIdToken(true);
-    await waitForStorage(state);
-    await api.waitForPendingWrites(api.db);
-    const prayersRef=api.collection(api.db,'users',account.uid,'prayers');
-    while(true){const snap=await api.getDocsFromServer(api.query(prayersRef,api.limit(400)));if(snap.empty)break;const batch=api.writeBatch(api.db);snap.docs.forEach(d=>batch.delete(d.ref));await batch.commit();}
-    if(!(await api.getDocsFromServer(api.query(prayersRef,api.limit(1)))).empty)throw Error('Prayer deletion not confirmed');
-    const ref=api.doc(api.db,'users',account.uid);
-    await api.deleteDoc(ref);
-    const check=await api.getDocFromServer(ref);
-    if(check.exists())throw Error('Cloud data deletion could not be confirmed.');
-    localStorage.removeItem('gf-'+account.uid);
-    localStorage.removeItem('gf-pending-'+account.uid);
-    state=fresh();
-    tr.reset();
-    
-// GraceFuel 95.6 - Delete personal reports
-
-const reportsRef = api.collection(
-  api.db,
-  'devotionalReports'
-);
-
-const ownReports = api.query(
-  reportsRef,
-  api.where('uid', '==', uid),
-  api.limit(400)
-);
-
-while (true) {
-  const snapshot =
-    await api.getDocsFromServer(ownReports);
-
-  if (snapshot.empty) break;
-
-  const batch = api.writeBatch(api.db);
-
-  snapshot.docs.forEach(item => {
-    batch.delete(item.ref);
-  });
-
-  await batch.commit();
-}
-
-const remainingReports =
-  await api.getDocsFromServer(ownReports);
-
-if (!remainingReports.empty) {
-  throw Error('Report deletion not confirmed');
-}
-
-if (api.auth.currentUser?.uid !== uid) {
-  throw Error('Account changed');
-}
-
-// GraceFuel 97.3 - Delete privacy record
-
-if (api.auth.currentUser?.uid !== uid) {
-  throw new Error('Account changed');
-}
-
-const privacyRef = api.doc(
-  api.db,
-  'privacyConsents',
-  uid
-);
-
-await api.deleteDoc(privacyRef);
-
-const remainingPrivacy =
-  await api.getDocFromServer(privacyRef);
-
-if (remainingPrivacy.exists()) {
-  throw new Error(
-    'Privacy record deletion not confirmed'
-  );
-}
-
-if (api.auth.currentUser?.uid !== uid) {
-  throw new Error('Account changed');
-}
-
-    await api.deleteUser(account);
-    render();
-    msg(state.lang==='de'?'Konto und Cloud-Daten gelöscht.':'Account and cloud data deleted.');
-  }finally{deleting=false;b.disabled=false;}
-}}catch(err){msg(err.message)}});
+document.addEventListener('click',async e=>{let b=e.target.closest('button');if(!b||deleting||!accountReady||b.dataset.tr!==undefined)return;try{if(b.dataset.page!==undefined){page=+b.dataset.page;render()}if(b.dataset.delete){state.entries=state.entries.filter(x=>x.id!==b.dataset.delete);await save();render()}if(b.dataset.note){state.journal=state.journal.filter(x=>x.id!==b.dataset.note);await save();render()}if(b.id==='favorite'){if(!state.favorites.includes(idx()))state.favorites.push(idx());await save();render()}if(b.id==='lookup'){let code=$('#barcode').value.trim();if(!/^\d{8,14}$/.test(code))throw Error('Invalid barcode');let r=await fetch('https://world.openfoodfacts.org/api/v2/product/'+code+'.json');let j=await r.json();if(j.status!==1)throw Error('Product not found');let p=j.product,n=p.nutriments||{},f=$('#food');f.elements.name.value=p.product_name||code;for(let [k,key] of Object.entries({kcal:'energy-kcal',protein:'proteins',carbs:'carbohydrates',fat:'fat',sugar:'sugars',fiber:'fiber',salt:'salt'}))f.elements[k].value=n[key+'_100g']||0;msg('Open Food Facts · check values on packaging.')}if(b.id==='logout')await api.signOut(api.auth);if(b.id==='reset'){await api.sendPasswordResetEmail(api.auth,$('#account').elements.email.value);msg('Email requested.')}}catch(err){msg(err.message)}});
 document.addEventListener('change',async e=>{if(accountReady&&!deleting&&e.target.id==='language'){state.lang=e.target.value;await save();render()}});document.addEventListener('submit',async e=>{e.preventDefault();if(deleting||!accountReady)return;let f=new FormData(e.target);try{if(!['food','goals','journal','account'].includes(e.target.id))return;if(e.target.id==='food'){let values={};for(let k of metrics)values[k]=+f.get(k)*(['water','creatine','weight'].includes(k)?1:+f.get('amount')/100);state.entries.push({id:crypto.randomUUID(),date:day(),name:f.get('name'),values})}if(e.target.id==='goals')state.goals=Object.fromEntries(metrics.filter(k=>+f.get(k)>0).map(k=>[k,+f.get(k)]));if(e.target.id==='journal')state.journal.push({id:crypto.randomUUID(),date:day(),note:f.get('note')});if(e.target.id==='account'){if(e.submitter.value==='register'){let c=await api.createUserWithEmailAndPassword(api.auth,f.get('email'),f.get('password'));await api.sendEmailVerification(c.user);msg('Verification email sent.')}else await api.signInWithEmailAndPassword(api.auth,f.get('email'),f.get('password'));return}await save();render()}catch(err){msg(err.message)}});
 // Initialization follows the UI definitions below.
 let bibleOpen=false, prayerOpen=false;
@@ -2183,6 +2088,73 @@ document.addEventListener('click', async event => {
     ) {
       throw Error('Deletion not confirmed');
     }
+
+// GraceFuel 95.6 - Delete personal reports
+
+const reportsRef = api.collection(
+  api.db,
+  'devotionalReports'
+);
+
+const ownReports = api.query(
+  reportsRef,
+  api.where('uid', '==', uid),
+  api.limit(400)
+);
+
+while (true) {
+  const snapshot =
+    await api.getDocsFromServer(ownReports);
+
+  if (snapshot.empty) break;
+
+  const batch = api.writeBatch(api.db);
+
+  snapshot.docs.forEach(item => {
+    batch.delete(item.ref);
+  });
+
+  await batch.commit();
+}
+
+const remainingReports =
+  await api.getDocsFromServer(ownReports);
+
+if (!remainingReports.empty) {
+  throw Error('Report deletion not confirmed');
+}
+
+if (api.auth.currentUser?.uid !== uid) {
+  throw Error('Account changed');
+}
+
+// GraceFuel 97.3 - Delete privacy record
+
+if (api.auth.currentUser?.uid !== uid) {
+  throw new Error('Account changed');
+}
+
+const privacyRef = api.doc(
+  api.db,
+  'privacyConsents',
+  uid
+);
+
+await api.deleteDoc(privacyRef);
+
+const remainingPrivacy =
+  await api.getDocFromServer(privacyRef);
+
+if (remainingPrivacy.exists()) {
+  throw new Error(
+    'Privacy record deletion not confirmed'
+  );
+}
+
+if (api.auth.currentUser?.uid !== uid) {
+  throw new Error('Account changed');
+}
+
 
     await api.deleteUser(account);
 
