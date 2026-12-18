@@ -1,8 +1,8 @@
 
 
-// GraceFuel 98.0 - Service Worker
+// GraceFuel 98.1 - Service Worker
 
-const VERSION = '98.0';
+const VERSION = '98.1';
 const CACHE = 'gracefuel-' + VERSION;
 
 const SCOPE = self.registration.scope;
@@ -17,7 +17,7 @@ const files = [
   './app.js',
   './legal.js',
   './legal-config.js',
-  './legal-content.js',
+'./legal-content.js',
   './registration.js',
   './privacy-consent.js',
   './privacy-storage.js',
@@ -27,19 +27,23 @@ const files = [
   './icon.png',
   './icon512.png',
 
+  // Dashboard and storage
   './dashboard.js',
   './storage.js',
 
+  // Training
   './training.js',
   './training-extras.js',
   './training-stats.js',
 
+  // Bible and prayer
   './bible.js',
   './bible-de.json',
   './bible-en.json',
   './bible-ru.json',
   './prayer.js',
 
+  // Devotionals
   './devotional.js',
   './devotional-content.js',
   './devotional-sources.js',
@@ -47,6 +51,7 @@ const files = [
   './devotional-review.js',
   './devotional-admin.js',
 
+  // Administration
   './admin.js',
   './admin-devotionals.js',
   './admin-editor.js',
@@ -57,20 +62,24 @@ const files = [
   './admin-language-review.js',
   './admin-publish.js',
 
+  // Nutrition
   './food-database.js',
   './food-library.js',
   './food-library-ui.js',
   './nutrition.js',
   './barcode.js',
 
+  // Meal journal
   './meal-journal.js',
   './meal-journal-ui.js',
   './meal-edit.js',
 
+  // Recipes
   './recipes.js',
   './recipes-ui.js',
   './recipe-tools.js',
 
+  // Statistics
   './nutrition-stats.js',
   './nutrition-stats-ui.js'
 ];
@@ -78,6 +87,8 @@ const files = [
 const allowed = new Set(
   files.map(absolute)
 );
+
+// Install the new version
 
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
@@ -97,6 +108,8 @@ self.addEventListener('install',event=>{
   })());
 });
 
+// Remove previous application caches
+
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
 
@@ -113,6 +126,8 @@ self.addEventListener('activate',event=>{
 
   })());
 });
+
+// Network-first navigation
 
 async function navigation(request) {
 
@@ -151,6 +166,8 @@ async function navigation(request) {
   );
 }
 
+// Use a consistent cached application version
+
 async function staticFile(request) {
 
   const cache = await caches.open(CACHE);
@@ -188,6 +205,8 @@ async function staticFile(request) {
   }
 }
 
+// Request handling
+
 self.addEventListener('fetch',event=>{
 
   const request = event.request;
@@ -219,4 +238,5 @@ self.addEventListener('fetch',event=>{
   }
 
 });
+
 
