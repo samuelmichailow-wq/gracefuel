@@ -1,4 +1,3 @@
-
 export const dashboardText = {
   de: {
     slogan: "GOTT ZUERST. IMMER.",
@@ -230,25 +229,6 @@ export function dashboard({
       && Number(goals[k]) > 0
     );
 
-  const goalKeys = ['kcal','protein','carbs','fat','sugar','fiber','water','salt','creatine'];
-  const goalText = {
-    de:['Ziele bearbeiten','Ziele speichern','Leer oder 0 = Ziel ausblenden'],
-    en:['Edit goals','Save goals','Blank or 0 = hide goal'],
-    ru:['Изменить цели','Сохранить цели','Пусто или 0 = скрыть цель'],
-    es:['Editar objetivos','Guardar objetivos','Vacío o 0 = ocultar objetivo'],
-    fr:['Modifier les objectifs','Enregistrer les objectifs','Vide ou 0 = masquer l’objectif'],
-    pt:['Editar metas','Salvar metas','Vazio ou 0 = ocultar meta']
-  }[lang] || ['Edit goals','Save goals','Blank or 0 = hide goal'];
-  const goalEditor = `<details style="margin-top:12px">
-    <summary style="cursor:pointer;color:var(--gold,#c9a76a)">${goalText[0]}</summary>
-    <form id="goals" style="margin-top:12px">
-      <p class="muted">${goalText[2]}</p>
-      ${goalKeys.map(k=>`<label>${name(k)} (${unit(k)})<input type="number" name="${k}" min="0" step="any" value="${Number(goals[k])>0?Number(goals[k]):''}"></label>`).join('')}
-      <input type="hidden" name="weight" value="${Number(goals.weight)||0}">
-      <button type="submit" class="primary-action">${goalText[1]}</button>
-    </form>
-  </details>`;
-
   function metric(k) {
     const value = Math.max(0, total(k, date));
     const goal = Number(goals[k]);
@@ -270,7 +250,7 @@ export function dashboard({
   return `
     <div class="dashboard-card">
       <div class="dashboard-grid">
-        ${target > 0 ? `<div class="calorie-ring"
+        <div class="calorie-ring"
           style="--progress:${percent}%">
           <div class="calorie-content">
             <strong>${format.format(kcal)}</strong>
@@ -281,7 +261,7 @@ export function dashboard({
               kcal
             </small>
           </div>
-        </div>` : ""}
+        </div>
 
         <div>
           ${macros.map(metric).join("")}
@@ -292,7 +272,6 @@ export function dashboard({
         class="primary-action" data-page="1">
         + ${t.addMeal}
       </button>
-      ${goalEditor}
     </div>
 
     ${other.length ? `
@@ -302,3 +281,4 @@ export function dashboard({
     ` : ""}
   `;
 }
+
