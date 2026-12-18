@@ -1,6 +1,6 @@
 export const dashboardText = {
   de: {
-    slogan: "GOTT ZUERST. IMMER.",
+    slogan: "GOD FIRST. ALWAYS.",
     today: "Heute",
     nutrition: "Ernährung",
     faith: "Glaube",
@@ -42,7 +42,7 @@ export const dashboardText = {
     ]
   },
   ru: {
-    slogan: "БОГ НА ПЕРВОМ МЕСТЕ. ВСЕГДА.",
+    slogan: "GOD FIRST. ALWAYS.",
     today: "Сегодня",
     nutrition: "Питание",
     faith: "Вера",
@@ -63,7 +63,7 @@ export const dashboardText = {
     ]
   },
   es: {
-    slogan: "DIOS PRIMERO. SIEMPRE.",
+    slogan: "GOD FIRST. ALWAYS.",
     today: "Hoy",
     nutrition: "Nutrición",
     faith: "Fe",
@@ -84,7 +84,7 @@ export const dashboardText = {
     ]
   },
   fr: {
-    slogan: "DIEU D'ABORD. TOUJOURS.",
+    slogan: "GOD FIRST. ALWAYS.",
     today: "Aujourd’hui",
     nutrition: "Nutrition",
     faith: "Foi",
@@ -105,7 +105,7 @@ export const dashboardText = {
     ]
   },
   pt: {
-    slogan: "DEUS PRIMEIRO. SEMPRE.",
+    slogan: "GOD FIRST. ALWAYS.",
     today: "Hoje",
     nutrition: "Nutrição",
     faith: "Fé",
@@ -281,4 +281,3 @@ export function dashboard({
     ` : ""}
   `;
 }
-
