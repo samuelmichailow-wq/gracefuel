@@ -1,5 +1,4 @@
 
-
 import {
   foodLibraryUI,
   createFoodSnapshot,
@@ -333,7 +332,11 @@ export function nutrition({
 
     const q = query.trim();
 
-    if (q.length < 3) return;
+    if (q.length < 2) {
+      notice = ({de:'Bitte mindestens zwei Zeichen eingeben.',en:'Enter at least two characters.',ru:'Введите минимум два символа.',es:'Introduce al menos dos caracteres.',fr:'Saisissez au moins deux caractères.',pt:'Introduza pelo menos dois caracteres.'})[lang] || 'Enter at least two characters.';
+      render();
+      return;
+    }
 
     const id = ++requestId;
 
@@ -357,12 +360,12 @@ export function nutrition({
         ? ''
         : t[9];
 
-    } catch {
+    } catch (error) {
       if (!alive() || id !== requestId) {
         return;
       }
 
-      notice = t[26];
+      notice = t[26] + (error?.message ? ` (${error.message})` : '');
 
     } finally {
       if (alive() && id === requestId) {
@@ -952,7 +955,7 @@ export function nutrition({
 
     const onlineButton = button(
       t[3],
-      onlineSearch
+      () => { query = search.value; onlineSearch(); }
     );
 
     onlineButton.disabled = searching;
@@ -973,6 +976,9 @@ export function nutrition({
     );
 
     const status = el('p', notice);
+    status.setAttribute('role', 'status');
+    status.style.color = '#e4c58c';
+    status.style.minHeight = '1.2em';
 
     root.append(status);
 
@@ -1038,6 +1044,7 @@ export function nutrition({
     search.onkeydown = event => {
       if (event.key === 'Enter') {
         event.preventDefault();
+        query = search.value;
         onlineSearch();
       }
     };
