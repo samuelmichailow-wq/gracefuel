@@ -210,6 +210,7 @@ export function dashboard({
   lang, goals, total, name, unit, date
 }) {
   const t = dashboardText[lang] || dashboardText.de;
+  const editGoals = ({de:"Ziele bearbeiten",en:"Edit goals",ru:"Изменить цели",es:"Editar objetivos",fr:"Modifier les objectifs",pt:"Editar metas"})[lang] || "Edit goals";
   const format = new Intl.NumberFormat(lang, {
     maximumFractionDigits: 1
   });
@@ -271,6 +272,9 @@ export function dashboard({
       <button type="button"
         class="primary-action" data-page="1">
         + ${t.addMeal}
+      </button>
+      <button type="button" data-page="4" style="width:100%;margin-top:8px">
+        ${editGoals}
       </button>
     </div>
 
